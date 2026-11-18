@@ -414,13 +414,13 @@ function rowsNaming(list, model, catalog, pins) {
   return { rows: rows.filter((row) => rowKeyOf(row.model, fleet) === key), fleet };
 }
 
-/** R2 for one row: dispatch table, within the row's own list, without what the user disabled. A row's own effort is what it runs. */
+/** R2 for one row: its own list when it has one, else the dispatch table, without what the user disabled. A row's own effort is what it runs. */
 function rowOffers(row, effort, fleet) {
   if (row.disabled && !row.disabled_by_default) return false;
   if (row.disabled_efforts?.includes(effort)) return false;
   if (row.effort_fixed) return row.effort === effort;
-  if (row.offered_efforts && !row.offered_efforts.includes(effort)) return false;
-  if (effort === row.effort && !row.not_dispatchable) return true;
+  if (row.offered_efforts) return row.offered_efforts.includes(effort);
+  if (effort === row.effort) return true;
   // A row with no effort of its own (a family or unknown name, a fixed-effort model) runs as it is: nothing to step
   if (row.effort === null || row.effort === undefined) return true;
   const allowed = dispatchAllowedEfforts(row, fleet, row.model);

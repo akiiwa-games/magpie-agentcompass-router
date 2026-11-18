@@ -336,6 +336,51 @@ test("a provider whose table lists the model offers those efforts; a gateway off
   assert.ok(new Set(gateway.allCandidates.map((c) => c.effort)).size > 1);
 });
 
+// A row's own `efforts` list (Cindy's catalog, or the operator's plugin options in Magpie) is what it is launched at: the launch
+// table shipped with a version removes none of it, and speaks only for a row that lists none.
+test("a listed effort outside the launch table is a candidate at that effort; no table entry removes the row", () => {
+  // codex lists gpt-6-luna at high only; the row offers medium
+  assert.deepEqual(catalog.DISPATCH_EFFORTS.codex["gpt-6-luna"].includes("medium"), false);
+  const row = { id: "luna", provider: "codex", account: "codex", model: "gpt-6-luna", efforts: ["medium"] };
+  const ranked = rankCandidates(PROFILE, { candidateModels: [row] });
+  assert.deepEqual(ranked.allCandidates.map((c) => c.effort), ["medium"]);
+  for (const c of ranked.allCandidates) assert.doesNotMatch(c.excluded.join("; "), /dispatch_efforts/);
+  const decision = selectBestRoute(PROFILE, { candidateModels: [row] });
+  assert.equal(decision.ok, true);
+  assert.equal(decision.targetEffort, "medium");
+  assert.equal(allocator.candidateOffers([row], "gpt-6-luna", "medium"), true);
+  assert.equal(allocator.candidateOffers([row], "gpt-6-luna", "high"), false);
+  // The operator's list in Magpie's options is served as written
+  const body = request();
+  middleware.onRequest(body, context({ candidateModels: [row] }));
+  assert.equal(body.model, "gpt-6-luna:medium");
+});
+
+test("a row keeps every effort it lists, and a row that lists none follows the launch table", () => {
+  const listed = ["low", "medium", "high", "xhigh", "max"];
+  const own = rankCandidates(PROFILE, { candidateModels: [{ id: "l", provider: "codex", account: "codex", model: "gpt-6-luna", efforts: listed }] });
+  assert.deepEqual(own.allCandidates.map((c) => c.effort).sort(), [...listed].sort());
+  for (const effort of listed) assert.equal(allocator.candidateOffers([{ provider: "codex", model: "gpt-6-luna", efforts: listed }], "gpt-6-luna", effort), true, effort);
+  // Without a list the table speaks (codex: high only), as does an empty list
+  for (const entry of [{ id: "b", provider: "codex", account: "codex", model: "gpt-6-luna" }, { id: "e", provider: "codex", account: "codex", model: "gpt-6-luna", efforts: [] }]) {
+    const bare = rankCandidates(PROFILE, { candidateModels: [entry] });
+    assert.deepEqual(bare.allCandidates.map((c) => c.effort), catalog.DISPATCH_EFFORTS.codex["gpt-6-luna"]);
+  }
+});
+
+test("a listed effort the data has no score for leaves automatic routing with the missing data named; naming the model dispatches it", () => {
+  // gpt-6.1-sol has no Time/Task at ultra in the shipped data
+  const row = { id: "sol", provider: "codex", account: "codex", model: "gpt-6.1-sol", efforts: ["ultra"] };
+  const auto = selectBestRoute(PROFILE, { candidateModels: [row] });
+  assert.equal(auto.ok, false);
+  assert.match(auto.excluded.join("; "), /data error: no Time\/Task for gpt-6\.1-sol at ultra .*out of automatic routing/);
+  assert.doesNotMatch(auto.excluded.join("; "), /dispatch_efforts/);
+  const named = selectBestRoute(PROFILE, { candidateModels: [row], constraintModel: "gpt-6.1-sol" });
+  assert.equal(named.ok, true);
+  assert.equal(named.targetEffort, "ultra");
+  assert.match(named.warnings.join("; "), /no Time\/Task for gpt-6\.1-sol at ultra/);
+});
+
 test("an effort the pool has no row for can be pinned: a row `<carrier>@<effort>` with pin_carrier, on what the provider dispatches", () => {
   const row = { id: "opus", provider: "claude", account: "claude", model: "claude-opus-5-5", effort: "high", modeId: "bypass" };
   const decision = selectBestRoute(PROFILE, { candidateModels: [row], constraintModel: "claude-opus-5-5", constraintEffort: "medium" });

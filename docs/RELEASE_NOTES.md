@@ -2,6 +2,13 @@
 
 One entry per version, newest first. What a version changes in the code is in `git log`; this lists what a user has to know to upgrade.
 
+## 0.2.2 - 2026-11-18
+
+The engine still follows AgentCompass `2844342`.
+
+- **A row's own `efforts[]` is what it runs at.** Before, the efforts a row listed were intersected with the launch table shipped with the version (`dispatch_efforts`): a listed effort the table lacked was dropped, and a row whose efforts the table did not list at all was kept but out of automatic routing (`not in dispatch_efforts of <provider>`). Now the list is used as written and the table applies only to rows that list no efforts. An effort the shipped data does not score leaves automatic routing with a data error naming the missing data; naming the model still dispatches it. The `not_dispatchable` flag is gone. If your `candidateModels` list efforts your upstream cannot run, remove them: the request now goes there and fails with the upstream's error. See [the efforts of a row](reference.md#candidates-pins-and-refusals).
+- An empty `efforts: []` counts as no list (the table's efforts), where it used to give the row no efforts at all.
+
 ## 0.2.1 - 2026-11-13
 
 The engine follows AgentCompass `2844342` (v0.6.0 plus one routing rule).
