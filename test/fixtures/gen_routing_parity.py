@@ -5,8 +5,8 @@
 The checkout comes from --repo or the MAGPIE_AGENTCOMPASS_REPO environment variable; the commit from --commit,
 MAGPIE_AGENTCOMPASS_COMMIT, or test/fixtures/agentcompass-pin.json. Nothing about any machine is written to the pin.
 
-The grid crosses model spellings, effort subsets, how the user pins, and task profiles (four demand categories, boundaries of
-difficulty, access, image input, fast, and hours). Both sides get the same explicit bundles and the same profile, no usage and
+The grid crosses model spellings, effort subsets, how the user pins, and task profiles (the 11 work kinds at each depth, a second
+kind, access, image input, fast, hours, the task count, and explicit demands beside the projected ones). Both sides get the same explicit bundles and the same profile, no usage and
 no local state; `allocator.plan` is the reference. test/routing-parity.test.mjs routes each row with the JS port and compares
 the winner and its score. Without --sample the whole grid is written, for a local report; the committed fixture is a sample.
 Reads AgentCompass only through `git archive <commit>`, never a working tree.
@@ -45,7 +45,6 @@ scripts = os.path.join(work, "skills/agent-compass/scripts")
 references = os.path.join(work, "skills/agent-compass/references")
 os.environ["ROUTER_LAUNCH_FAILURES"] = "off"
 os.environ.setdefault("AGENT_COMPASS_HOME", tempfile.mkdtemp())
-os.environ["AGENTCOMPASS_PUBLIC_DATA"] = "off"
 sys.path.insert(0, scripts)
 import accounts_override  # noqa: E402
 import allocator  # noqa: E402
@@ -84,33 +83,36 @@ POOLS = [
     ["claude-opus-9", "claude-opus-5-5"],
 ]
 EVERY_ROW = list(MODEL_KEYS)
-KINDS = list(task_intake.PROFILE_KINDS)
-BASE = {"work_kind": "general_implementation", "reasoning_depth": 2, "code_complexity": 2, "needs_visual": False,
-        "needs_gui": False, "local_only": False, "wants_fast": False, "read_only_review": False, "access": "write",
-        "expected_hours": 1.0, "hours_confidence": "medium", "urgency": "normal", "interaction_style": "engineering",
-        "multi_task": False, "task_count": "1",
-        "axis_demand": {"divergence": 1, "coding": 2, "aesthetics": 0, "tool_operation": 0}}
+KINDS = list(task_intake.WORK_KINDS)
+BASE = {"work_kind": "code_implementation", "primary_level": 2, "secondary_kind": "none", "secondary_level": 0,
+        "access": "write", "local_only": False, "needs_visual": False, "wants_fast": False, "expected_hours": 1.0,
+        "task_count": "1"}
 
 
 def shape(demand=None, **changes):
-    return {**BASE, **changes, "axis_demand": {**BASE["axis_demand"], **(demand or {})}}
+    out = {**BASE, **changes}
+    if demand is not None:
+        out["axis_demand"] = demand
+    return out
 
 
+# Without `demand` the profile's axis_demand is projected from its kinds and levels (task_intake.project_axis_demand); with
+# it the demand stands as given. A shape a kind contradicts (code_audit with write, a kind beside itself) is not routed.
 SHAPES = {
-    "routine": shape({"divergence": 0, "coding": 0}, reasoning_depth=1, code_complexity=0, access="read-only", interaction_style="text_only"),
-    "light": shape({"divergence": 0, "coding": 1}, reasoning_depth=1, code_complexity=1),
+    "routine": shape(primary_level=1, access="read-only"),
     "standard": shape(),
-    "review": shape({"coding": 2}, code_complexity=0, access="read-only", read_only_review=True, interaction_style="exploration"),
-    "design": shape({"divergence": 3, "coding": 1}, reasoning_depth=3, interaction_style="advisory"),
-    "coupled": shape({"divergence": 2, "coding": 3}, reasoning_depth=3, code_complexity=3, expected_hours=4.0),
-    "frontier": shape({"divergence": 3, "coding": 3, "aesthetics": 1, "tool_operation": 1}, reasoning_depth=4, code_complexity=3, expected_hours=8.0),
-    "aesthetic": shape({"divergence": 1, "coding": 2, "aesthetics": 3}, reasoning_depth=2, code_complexity=2),
-    "visual": shape({"coding": 1, "tool_operation": 3}, code_complexity=1, needs_visual=True),
-    "gui": shape({"coding": 0, "tool_operation": 2}, code_complexity=0, access="read-only", needs_visual=True, needs_gui=True),
-    "tools": shape({"coding": 1, "tool_operation": 2}, code_complexity=1),
+    "deep": shape(primary_level=3, expected_hours=4.0),
+    "review": shape(access="read-only"),
+    "composite": shape(secondary_kind="creative_ideation", secondary_level=2),
+    "composite_gui": shape(secondary_kind="gui_control", secondary_level=2, needs_visual=True),
+    "visual": shape(needs_visual=True),
     "local": shape(local_only=True),
-    "fast": shape(wants_fast=True, urgency="high", expected_hours=0.25),
-    "relaxed": shape(urgency="low", expected_hours=12.0, hours_confidence="low"),
+    "fast": shape(wants_fast=True, expected_hours=0.25),
+    "relaxed": shape(expected_hours=12.0),
+    "multi": shape(task_count="2"),
+    "frontier": shape({"creativity": 3, "coding": 3, "aesthetics": 1, "tool_operation": 1}, primary_level=3, expected_hours=8.0),
+    "aesthetic": shape({"creativity": 1, "coding": 2, "aesthetics": 3, "tool_operation": 0}),
+    "tools": shape({"creativity": 0, "coding": 1, "aesthetics": 0, "tool_operation": 2}),
 }
 SHAPE_NAMES = list(SHAPES)
 PROFILES = []
@@ -118,7 +120,7 @@ for kind in KINDS:
     for name in SHAPE_NAMES:
         PROFILES.append({**SHAPES[name], "work_kind": kind})
 # One representative of each shape for the single-model grid, the standard kind only.
-SINGLE_MODEL_PROFILES = [i for i, p in enumerate(PROFILES) if p["work_kind"] == "general_implementation"]
+SINGLE_MODEL_PROFILES = [i for i, p in enumerate(PROFILES) if p["work_kind"] == "code_implementation"]
 PIN_MODES = ["none", "model", "model+effort", "model:effort"]  # none / the model / the model and an effort / `model:effort`.
 
 

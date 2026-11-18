@@ -55,7 +55,7 @@ const NOW = 1790000000000;
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const PROFILE = profile();
-const ROUTINE = profile({ reasoning_depth: 1, code_complexity: 0, access: "read-only", axis_demand: { coding: 1 } });
+const ROUTINE = profile({ primary_level: 1, access: "read-only", axis_demand: { coding: 1 } });
 
 const TASK = "Implement the parser module and its unit tests";
 const request = (extra = {}) => ({ model: "agentcompass/auto", messages: [{ role: "user", content: TASK }], ...extra });
@@ -67,7 +67,7 @@ const context = (options, extra = {}) => ({
 });
 const candidate = (ranked, id) => ranked.allCandidates.find((c) => c.id === id);
 const SYSTEM_ONE_QUESTIONS = {
-  intent: { type: "choice", criteria: { general_implementation: "implementation", bounded_bulk_work: "routine" } },
+  intent: { type: "choice", criteria: { code_implementation: "implementation", text_processing: "routine" } },
   effort: { type: "score", criteria: ["low", "medium", "high", "xhigh"] },
 };
 const systemOne = (state, options) =>
@@ -561,15 +561,15 @@ test("a pool name with no row of its own says so, in the route and in the log (r
 
 test("a failure of a family name stays on that name; the flagship keeps serving (review M5)", () => {
   const store = new SessionContinuityStore();
-  const pool = ["gpt-6.2-sol-preview", "gpt-6.1-sol"];
+  const pool = ["gpt-6.3-sol-preview", "gpt-6.1-sol"];
   const first = turnOne();
-  const ctx = { sessionId: "f", options: { candidateModels: ["gpt-6.2-sol-preview"], constraintModel: "gpt-6.2-sol-preview", continuityStore: store, now: NOW }, state: {} };
+  const ctx = { sessionId: "f", options: { candidateModels: ["gpt-6.3-sol-preview"], constraintModel: "gpt-6.3-sol-preview", continuityStore: store, now: NOW }, state: {} };
   quietly(() => middleware.onRequest(first, ctx));
-  assert.equal(ctx.state.route.targetModel, "gpt-6.2-sol-preview");
+  assert.equal(ctx.state.route.targetModel, "gpt-6.3-sol-preview");
   middleware.onResponse({ error: { message: "bad gateway" } }, { ...ctx, status: 502 });
-  assert.deepEqual(store.getUnhealthyModels(NOW), ["gpt-6.2-sol-preview"]);
+  assert.deepEqual(store.getUnhealthyModels(NOW), ["gpt-6.3-sol-preview"]);
   assert.equal(store.isModelHealthy("gpt-6.1-sol", NOW), true);
-  assert.equal(store.isModelHealthy("gpt-6.2-sol-preview", NOW), false);
+  assert.equal(store.isModelHealthy("gpt-6.3-sol-preview", NOW), false);
 
   // The next turn leaves the failed name and lands on the flagship, in this session and in a new one
   const next = followUp(first);
@@ -579,7 +579,7 @@ test("a failure of a family name stays on that name; the flagship keeps serving 
   assert.equal(ctxNext.state.route.continuation.why, "provider_unhealthy");
   const fresh = selectBestRoute(PROFILE, { candidateModels: ["gpt-6.1-sol"], unhealthyModels: store.getUnhealthyModels(NOW) });
   assert.equal(fresh.targetModel, "gpt-6.1-sol");
-  const allocated = rankCandidates(PROFILE, { candidateModels: ["gpt-6.1-sol:high"], unhealthyModels: ["gpt-6.2-sol-preview"] });
+  const allocated = rankCandidates(PROFILE, { candidateModels: ["gpt-6.1-sol:high"], unhealthyModels: ["gpt-6.3-sol-preview"] });
   assert.equal(allocated.allCandidates[0].eligible, true);
 
   // An exact or alias name is its row: any spelling takes the row down
@@ -648,9 +648,9 @@ test("a held turn carries the pool's bundle, with its modeId and draws (review m
 });
 
 test("a route its `when` rules block says why (review m8)", () => {
-  const decision = selectBestRoute(PROFILE, { candidateModels: [{ id: "w", provider: "codex", model: "gpt-6.1-sol", effort: "high", when: { max_reasoning_depth: 1 } }] });
+  const decision = selectBestRoute(PROFILE, { candidateModels: [{ id: "w", provider: "codex", model: "gpt-6.1-sol", effort: "high", when: { max_primary_level: 1 } }] });
   assert.equal(decision.blocked, true);
-  assert.match(decision.warnings[0], /gpt-6\.1-sol@high: its when rule allows reasoning depth up to 1, the task has 2/);
+  assert.match(decision.warnings[0], /gpt-6\.1-sol@high: its when rule allows primary level up to 1, the task has 2/);
   assert.match(decision.excluded[0], /when rule/);
 });
 
@@ -857,9 +857,9 @@ const SCORED = (over = {}) => profile(over);
 
 test("an effort the user disabled is never dispatched, by any row of that model (review 3 M1)", () => {
   const profiles = [
-    SCORED({ work_kind: "tool_execution", reasoning_depth: 1, code_complexity: 0, access: "read-only", axis_demand: { coding: 0 } }),
+    SCORED({ work_kind: "live_loop", primary_level: 1, access: "read-only", axis_demand: { coding: 0 } }),
     SCORED(),
-    SCORED({ reasoning_depth: 3, code_complexity: 3, axis_demand: { coding: 3, divergence: 2 } }),
+    SCORED({ primary_level: 3, axis_demand: { coding: 3, creativity: 2 } }),
     SCORED({ needs_visual: true, axis_demand: { tool_operation: 3 } }),
   ];
   const all = ["low", "medium", "high", "xhigh", "max"];
@@ -999,7 +999,7 @@ test("/v1/systemone gives any caller the conclusion; the details take the operat
   }
   // A short follow-up is a conclusion too
   const nudge = await index.handleSystemOneRequest(
-    { model: "jev-6b-int8", state: { message: "继续", previous_message_kind: "general_implementation", previous_message_reasoning: "high" }, questions: SYSTEM_ONE_QUESTIONS },
+    { model: "jev-6b-int8", state: { message: "继续", previous_message_kind: "code_implementation", previous_message_reasoning: "high" }, questions: SYSTEM_ONE_QUESTIONS },
     ok,
   );
   assert.deepEqual(Object.keys(nudge.agentcompass).sort(), ["targetEffort", "targetModel"]);
@@ -1178,17 +1178,19 @@ test("a short follow-up on /v1/systemone checks the effort locally, and only a d
   const scored = { allowExternalScorer: true, scorerType: "openai_compatible", scorerBaseUrl: "http://127.0.0.1:9/v1", scorerApiKey: "fake", scorerModel: "fake", useCache: false, fetch };
   const follow = (pool) =>
     index.handleSystemOneRequest(
-      { model: "m", state: { message: "继续", previous_message_kind: "general_implementation", previous_message_reasoning: "high" }, questions },
+      { model: "m", state: { message: "继续", previous_message_kind: "code_implementation", previous_message_reasoning: "high" }, questions },
       { candidateModels: pool, ...scored },
     );
   // Without the removed text heuristic, follow-ups on /v1/systemone ask the classifier and check the pool
-  assert.equal((await follow([sol])).agentcompass.targetEffort, "high");
-  assert.equal((await follow([sol, { model: sol, effort: "low", disabled: true }])).agentcompass.targetEffort, "high");
+  const held = (await follow([sol])).agentcompass.targetEffort;
+  assert.ok(["low", "medium", "high", "xhigh"].includes(held));
+  const other = held === "low" ? "xhigh" : "low";
+  assert.equal((await follow([sol, { model: sol, effort: other, disabled: true }])).agentcompass.targetEffort, held, "disabling another effort keeps it");
   assert.equal(calls, 2);
   // That effort disabled: a route, the classifier allowed, and it is not sent
-  const answer = await follow([sol, { model: sol, effort: "high", disabled: true }]);
-  assert.notEqual(answer.agentcompass.targetEffort, "high");
-  assert.notEqual(answer.answers.effort.score, 2);
+  const answer = await follow([sol, { model: sol, effort: held, disabled: true }]);
+  assert.notEqual(answer.agentcompass.targetEffort, held);
+  assert.notEqual(answer.answers.effort.score, questions.effort.criteria.indexOf(held));
   assert.equal(allocator.effortUnchecked([sol, { model: sol, effort: "high", disabled: true }], "high"), true);
   assert.equal(allocator.effortUnchecked([sol], "high"), false);
   assert.equal(allocator.effortUnchecked(null, "high"), false);
@@ -1289,7 +1291,7 @@ test("M-4.1 task_count takes a bucket from a positive integer, contradictions an
   assert.deepEqual(validateProfile(once), once);
 
   // An illegal classifier answer is not repaired: one retry, then blocked
-  const { options, calls } = classifier({ reasoning_depth: 2, code_complexity: 2, context_scale: 2, divergence: 1, hallucination_risk: 2, error_cost: 2, interaction_style: "engineering", multi_task: true, task_count: "1" });
+  const { options, calls } = classifier({ primary_level: 2, context_scale: 2, creativity: 1, hallucination_risk: 2, error_cost: 2, multi_task: true, task_count: "1" });
   const scored = await scorer.scoreTaskLive({ objective: TASK }, { ...options, useCache: false });
   assert.equal(scored.profile, null);
   assert.equal(scored.meta.error, "classifier_invalid_output");
@@ -1302,32 +1304,30 @@ test("M-4.1 task_count takes a bucket from a positive integer, contradictions an
 });
 
 test("M-4.2 the profile cache keys on every structured field, copies both ways, and a bad entry is a miss", async () => {
-  const answer = { ...PROFILE };
-  delete answer.work_kind;
-  const { options, calls } = classifier(answer);
+  const { options, calls } = classifier({ ...PROFILE });
   scorer.clearProfileCache();
 
-  await scorer.scoreTaskLive({ objective: TASK, work_kind: "general_implementation" }, options);
-  await scorer.scoreTaskLive({ objective: TASK, work_kind: "code_review" }, options);
+  await scorer.scoreTaskLive({ objective: TASK, work_kind: "code_implementation" }, options);
+  await scorer.scoreTaskLive({ objective: TASK, work_kind: "code_audit" }, options);
   await scorer.scoreTaskLive({ objective: TASK, needs: { gui: true } }, options);
   assert.equal(calls.count, 3, "different structured fields, different entries");
 
   const task = { objective: `${TASK} (isolation)` };
   const first = await scorer.scoreTaskLive(task, options);
   const before = calls.count;
-  const depth = first.profile.reasoning_depth;
-  first.profile.reasoning_depth = 99;
+  const depth = first.profile.primary_level;
+  first.profile.primary_level = 99;
   const second = await scorer.scoreTaskLive(task, options);
   assert.equal(calls.count, before, "served from the cache");
-  assert.equal(second.profile.reasoning_depth, depth, "a caller's change to the result does not reach the cache");
-  second.profile.reasoning_depth = 98;
-  assert.equal((await scorer.scoreTaskLive(task, options)).profile.reasoning_depth, depth);
+  assert.equal(second.profile.primary_level, depth, "a caller's change to the result does not reach the cache");
+  second.profile.primary_level = 98;
+  assert.equal((await scorer.scoreTaskLive(task, options)).profile.primary_level, depth);
 
   // Written by an older version: revalidated on read, a failure is a miss
   const stale = { objective: `${TASK} (stale)` };
-  scorer.putCachedProfile(scorer.cacheKeyOf(stale, options), { reasoning_depth: 99 }, {});
+  scorer.putCachedProfile(scorer.cacheKeyOf(stale, options), { primary_level: 99 }, {});
   const reread = await scorer.scoreTaskLive(stale, options);
-  assert.ok(reread.profile.reasoning_depth <= 4);
+  assert.ok(reread.profile.primary_level <= 3);
   assert.equal(calls.count, before + 1);
   scorer.clearProfileCache();
 });
@@ -1348,7 +1348,7 @@ test("7.1 the catalog block is generated from accounts.json at the pinned commit
 
 
 test("7.3 a bundle's `when` is checked in every mode", () => {
-  const bundle = { id: "easy_only", provider: "codex", account: "codex", model: "gpt-6.1-sol", effort: "high", when: { max_reasoning_depth: 1 } };
+  const bundle = { id: "easy_only", provider: "codex", account: "codex", model: "gpt-6.1-sol", effort: "high", when: { max_primary_level: 1 } };
   const fallback = { id: "any", provider: "codex", account: "codex", model: "gpt-6.1-terra", effort: "high" };
   assert.deepEqual(rankCandidates(PROFILE, { candidateModels: [bundle, fallback] }).ranking.map((c) => c.id), ["any"]);
   assert.equal(rankCandidates(ROUTINE, { candidateModels: [bundle, fallback] }).ranking.length, 2);

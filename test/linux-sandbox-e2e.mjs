@@ -10,7 +10,7 @@
  * `agentcompass/*`, Mode B is the decision provider's `/v1/systemone` (opt-in `enableDecisionProvider`).
  *
  * Routing rests on a task profile (v0.6.0: the work kind, the reasoning depth, `access`, the per-category `axis_demand` of
- * divergence / coding / aesthetics / tool_operation at levels 0..3, hours and urgency): from the request (`body.profile`) on
+ * creativity / coding / aesthetics / tool_operation at levels 0..3, hours): from the request (`body.profile`) on
  * Mode A, from a classifier or the state on Mode B. Without one a request is not routed (`docs/reference.md`, "Without a profile").
  * A task's words decide nothing.
  *
@@ -34,7 +34,7 @@
  * - Scenario 9: Pools, name spellings and protocols: for every pool shape Magpie takes (bare names, `{model}` and
  *   `{id,provider,model}` objects, bundles with an effort, pin options) and every protocol, the upstream is sent the
  *   route `selectBestRoute` gives for that profile and pool
- * - Scenario 10: The four categories (divergence, coding, aesthetics, tool_operation) at demand level 3: each profile reaches
+ * - Scenario 10: The four categories (creativity, coding, aesthetics, tool_operation) at demand level 3: each profile reaches
  *   the route the engine gives it, and the categories do not all go to one place
  * - (Scenarios 10 and 11 of the 0.1.x file covered `realtime_loop`, which AgentCompass v0.6.0 removed: there are no realtime
  *   floors or step-downs, and a session holds as Scenario 8 checks.)
@@ -90,40 +90,33 @@ const VARIANT_MODELS = [
   "grok-4.7-build-fast",
 ];
 
-// A valid v0.6.0 task profile: what a classifier answers, with the per-category demand (`axis_demand`, levels 0..3).
-// `access` is "write" exactly when the task writes code (`code_complexity > 0`).
+// A valid v0.7.0 task profile: what a classifier answers (the work kind and its depth, the access split, the flags), with the
+// per-category demand (`axis_demand`, levels 0..3) stated so each scenario controls it.
 function taskProfile(overrides = {}) {
   const { axis_demand: axis, ...rest } = overrides;
-  const profile = {
-    work_kind: "general_implementation",
-    reasoning_depth: 2,
-    code_complexity: 2,
-    needs_visual: false,
-    needs_gui: false,
-    local_only: false,
-    wants_fast: false,
-    read_only_review: false,
+  return {
+    work_kind: "code_implementation",
+    primary_level: 2,
+    secondary_kind: "none",
+    secondary_level: 0,
     access: "write",
-    interaction_style: "engineering",
+    local_only: false,
+    needs_visual: false,
+    wants_fast: false,
     expected_hours: 0.5,
-    hours_confidence: "medium",
-    urgency: "unknown",
-    multi_task: false,
     task_count: "1",
     ...rest,
-    axis_demand: { divergence: 0, coding: 2, aesthetics: 0, tool_operation: 0, ...(axis || {}) },
+    axis_demand: { creativity: 0, coding: 2, aesthetics: 0, tool_operation: 0, ...(axis || {}) },
   };
-  if (!("access" in rest)) profile.access = profile.code_complexity > 0 ? "write" : "read-only";
-  return profile;
 }
 
 // What a classifier answers for each kind of task the scenarios send (the request carries it, since moejs can't ask one)
 const PROFILE = {
-  ideation: taskProfile({ work_kind: "direction_reasoning", interaction_style: "advisory", reasoning_depth: 3, code_complexity: 0, axis_demand: { divergence: 3, coding: 0 } }),
-  coding: taskProfile({ work_kind: "self_contained_code" }),
-  bulk: taskProfile({ work_kind: "bounded_bulk_work", reasoning_depth: 1, code_complexity: 1, axis_demand: { coding: 1 } }),
-  debug: taskProfile({ work_kind: "debug_review", reasoning_depth: 3, axis_demand: { coding: 3 } }),
-  text: taskProfile({ work_kind: "text_in_text_out", interaction_style: "text_only", reasoning_depth: 1, code_complexity: 0, axis_demand: { coding: 0 } }),
+  ideation: taskProfile({ work_kind: "creative_ideation", primary_level: 3, access: "read-only", axis_demand: { creativity: 3, coding: 0 } }),
+  coding: taskProfile({ work_kind: "code_implementation" }),
+  bulk: taskProfile({ work_kind: "text_processing", primary_level: 1, axis_demand: { coding: 1 } }),
+  debug: taskProfile({ work_kind: "code_audit", primary_level: 3, access: "read-only", axis_demand: { coding: 3 } }),
+  text: taskProfile({ work_kind: "web_research", primary_level: 1, access: "read-only", axis_demand: { coding: 0 } }),
 };
 
 function runMagpieCli(args, env, bin = MAGPIE_BIN) {
@@ -216,22 +209,22 @@ async function configureGateway(env, upPort, pluginDir, pluginOptions, bin = MAG
     bin
   );
   await runMagpieCli(
-    ["group", "rule", "add", "compass-group", "use=upstream/gemini-4-argon-high", "intent=direction_reasoning"],
+    ["group", "rule", "add", "compass-group", "use=upstream/gemini-4-argon-high", "intent=creative_ideation"],
     env,
     bin
   );
   await runMagpieCli(
-    ["group", "rule", "add", "compass-group", "use=upstream/claude-opus-5-5", "intent=debug_review"],
+    ["group", "rule", "add", "compass-group", "use=upstream/claude-opus-5-5", "intent=code_audit"],
     env,
     bin
   );
   await runMagpieCli(
-    ["group", "rule", "add", "compass-group", "use=upstream/gpt-6.1-sol", "intent=self_contained_code"],
+    ["group", "rule", "add", "compass-group", "use=upstream/gpt-6.1-sol", "intent=code_implementation"],
     env,
     bin
   );
   await runMagpieCli(
-    ["group", "rule", "add", "compass-group", "use=upstream/gemini-3.8-flash-high", "intent=bounded_bulk_work"],
+    ["group", "rule", "add", "compass-group", "use=upstream/gemini-3.8-flash-high", "intent=text_processing"],
     env,
     bin
   );
@@ -1181,7 +1174,7 @@ async function main() {
       scorerForceStatus = 200;
       scorerDelayMs = 20;
 
-      // 7a. Matches the `intent=direction_reasoning` rule (the classifier's work_kind names it); `effort=auto` takes the
+      // 7a. Matches the `intent=creative_ideation` rule (the classifier's work_kind names it); `effort=auto` takes the
       // effort the engine gives that profile in place of the caller's `medium`
       const resp1 = await fetch(`http://127.0.0.1:${gwPort}/v1/chat/completions`, {
         method: "POST",
@@ -1202,7 +1195,7 @@ async function main() {
       assert.equal(up1.model, "gemini-4-argon-high");
       assert.equal(up1.reasoning_effort, expectEffort(PROFILE.ideation));
 
-      // 7b. Matches the `intent=debug_review` rule; `effort=auto` takes the engine's effort in place of the caller's `low`
+      // 7b. Matches the `intent=code_audit` rule; `effort=auto` takes the engine's effort in place of the caller's `low`
       const resp2 = await fetch(`http://127.0.0.1:${gwPort}/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer sk-local-agent" },
@@ -1260,7 +1253,7 @@ async function main() {
         pass: true,
       });
       console.log(
-        `[PASS] Scenario 7 (Mode B /v1/systemone Classifier): direction_reasoning=${up1.model}:${up1.reasoning_effort}, debug_review=${up2.model}:${up2.reasoning_effort}, none_of_these=${up3.model}:${up3.reasoning_effort}`
+        `[PASS] Scenario 7 (Mode B /v1/systemone Classifier): creative_ideation=${up1.model}:${up1.reasoning_effort}, code_audit=${up2.model}:${up2.reasoning_effort}, none_of_these=${up3.model}:${up3.reasoning_effort}`
       );
     }
 
@@ -1488,11 +1481,11 @@ async function main() {
     // SCENARIO 10: The four categories: each demand profile reaches the route the engine gives it
     // =========================================================================
     {
-      // A profile whose only demand is one category at level 3 (v0.6.0's `axis_demand`: divergence, coding, aesthetics,
+      // A profile whose only demand is one category at level 3 (v0.7.0's `axis_demand`: creativity, coding, aesthetics,
       // tool_operation). The model must be the engine's; the effort is recorded, since Magpie fits it to its own catalog.
-      const demanding = (category) => taskProfile({ code_complexity: 0, reasoning_depth: 2, axis_demand: { coding: 0, [category]: 3 } });
+      const demanding = (category) => taskProfile({ access: "read-only", axis_demand: { coding: 0, [category]: 3 } });
       const seen = {};
-      for (const category of ["divergence", "coding", "aesthetics", "tool_operation"]) {
+      for (const category of ["creativity", "coding", "aesthetics", "tool_operation"]) {
         const profile = demanding(category);
         const r = await postChat({ model: "agentcompass/auto", profile, messages: [userMsg(`[10 ${category}] Do the next task.`)] });
         assert.equal(r.status, 200, category);
@@ -1924,7 +1917,7 @@ async function main() {
         const pairs = [
           { id: "write-code", task: "Implement a standalone self-contained LRU cache module in TypeScript with unit tests.", access: "write", dominant: "coding" },
           { id: "read-only-audit", task: "Conduct a read-only security audit and cross-module deadlock / race condition root-cause review across the gateway subsystem. Do not edit code.", access: "read-only", dominant: "coding" },
-          { id: "ideation", task: "Brainstorm and formulate a novel creative gameplay scheme and first-principles roadmap for an AI agent simulation game.", access: "read-only", dominant: "divergence" },
+          { id: "ideation", task: "Brainstorm and formulate a novel creative gameplay scheme and first-principles roadmap for an AI agent simulation game.", access: "read-only", dominant: "creativity" },
           { id: "gui-operation", task: "Open the local settings window, click Save, and take a verification screenshot.", access: null, dominant: "tool_operation" },
           { id: "bulk-rename", task: "Perform a mechanical batch rename of `foo_bar` to `fooBar` across the JSON fixtures using a uniform rule.", access: "write", dominant: "coding" },
           { id: "layout-review", task: "Inspect the supplied screenshot `artifacts/login_actual.png` against `artifacts/login_mockup.png` and list every spacing, typography, and alignment discrepancy. Do not edit code.", access: "read-only", dominant: "aesthetics" },
