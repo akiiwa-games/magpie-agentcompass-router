@@ -6,7 +6,8 @@
  *   src/catalog.js         the GENERATED block: `references/accounts.json` (model rows, aliases, families, launch efforts,
  *                          route scopes, scoring policy) and `plan-templates.json` (plan windows)
  *   src/reference-data.js  the whole file: `five-axis-scores.json` (panel targets with ceilings, per-model category scores,
- *                          durations, usd per hour, fast mode, plan capacities), `user-scores.json` (maintainer scores),
+ *                          durations, usd per hour, fast mode, plan capacities, the effort an effort name off the scale
+ *                          reads, the panel's effort steps a manual score fills from), `user-scores.json` (maintainer scores),
  *                          `classifier-cases.json` (the classifier's route definitions, rubric and calibration cases) and
  *                          `level-3-conversion.json` (the declared conversion of manual levels written for an older schema)
  *
@@ -117,6 +118,27 @@ function axisCell(cell) {
     out.facets = Object.fromEntries(Object.entries(cell.facets).map(([name, facet]) => [name, axisCell(facet)]));
   }
   if (isRow(cell.by_level)) out.by_level = cell.by_level;
+  // An estimated facet's method and the row and effort it was read from: a manual score on a row declared as another row at an
+  // operating point is floored by it (`user_scores.operating_point_floor`), and a facet derived from a larger row follows a score
+  // on that row (`user_scores._follow_effective_sources`).
+  if (isRow(cell.estimate)) {
+    out.estimate = Object.fromEntries(["method", "base_model", "at_effort"].filter((k) => cell.estimate[k] !== undefined).map((k) => [k, cell.estimate[k]]));
+  }
+  return out;
+}
+
+/** `effort_steps` as the overlay reads it (`user_scores._manual_by_effort`): `{ cat.facet: { from: { to: { step } } } }`. */
+function effortSteps(steps) {
+  const out = {};
+  for (const [target, table] of Object.entries(steps || {})) {
+    if (!target.includes(".") || !isRow(table)) continue;
+    out[target] = Object.fromEntries(
+      Object.entries(table).map(([from, row]) => [
+        from,
+        Object.fromEntries(Object.entries(row || {}).filter(([, cell]) => isRow(cell) && cell.step !== undefined).map(([to, cell]) => [to, { step: cell.step }])),
+      ]),
+    );
+  }
   return out;
 }
 
@@ -164,6 +186,8 @@ export function buildReferenceTables(fiveAxis, userScores, classifierCases, leve
   return {
     FIVE_AXIS_SCHEMA: fiveAxis.schema,
     FIVE_AXIS_ANCHOR: { model: anchor.model, panel_n: anchor.panel_n, targets: anchor.targets },
+    FIVE_AXIS_EFFORT_READINGS: fiveAxis.effort_readings,
+    FIVE_AXIS_EFFORT_STEPS: effortSteps(fiveAxis.effort_steps),
     FIVE_AXIS_MODELS: Object.fromEntries(rowsOf(fiveAxis.models).map(([name, row]) => [name, modelRow(row)])),
     PLAN_CAPACITY: capacity,
     MAINTAINER_SCORES_SCHEMA: userScores.schema_version,

@@ -12,10 +12,12 @@ the winner and its score. Without --sample the whole grid is written, for a loca
 Reads AgentCompass only through `git archive <commit>`, never a working tree.
 """
 import argparse
+import atexit
 import copy
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -35,6 +37,7 @@ if not args.repo:
     sys.exit("pass --repo <AgentCompass checkout> or set MAGPIE_AGENTCOMPASS_REPO")
 
 work = tempfile.mkdtemp(prefix="ac-parity-")
+atexit.register(shutil.rmtree, work, True)
 archive = subprocess.run(
     ["git", "-C", args.repo, "archive", "--format=tar", args.commit, "skills/agent-compass"],
     check=True,
@@ -44,13 +47,16 @@ tarfile.open(fileobj=io.BytesIO(archive)).extractall(work, filter="data")
 scripts = os.path.join(work, "skills/agent-compass/scripts")
 references = os.path.join(work, "skills/agent-compass/references")
 os.environ["ROUTER_LAUNCH_FAILURES"] = "off"
-os.environ.setdefault("AGENT_COMPASS_HOME", tempfile.mkdtemp())
+# The shipped references of the pinned commit, never a reference set fetched into the machine's state directory.
+os.environ["AGENTCOMPASS_PUBLIC_DATA"] = "off"
+# No state of the machine is read or written: the state directory is inside the scratch directory, removed at exit.
+os.environ["ROUTER_STATE_DIR"] = os.path.join(work, "state")
 sys.path.insert(0, scripts)
 import accounts_override  # noqa: E402
 import allocator  # noqa: E402
 import account_fleet  # noqa: E402
 import axis_scores  # noqa: E402
-import quota_economy  # noqa: E402
+import user_scores  # noqa: E402
 import task_intake  # noqa: E402
 from capability_catalog import compose  # noqa: E402
 
@@ -224,7 +230,7 @@ scored = axis_scores.five_axis_overlay(copy.deepcopy(base), read_local_state=Fal
 def timed_efforts(name):
     key = account_fleet.row_key(name, base)
     by_effort = ((((scored["models"].get(key) or {}).get("five_axis") or {}).get("duration") or {}).get("by_effort") or {})
-    return [e for e in quota_economy.EFFORT_ORDER if e in by_effort]
+    return [e for e in user_scores.EFFORTS if e in by_effort]
 
 
 def bare_bundles(provider, models):
@@ -235,7 +241,7 @@ def bare_bundles(provider, models):
         if fixed or (allowed is not None and len(allowed) == 0):
             out[name] = {"provider": provider, "model": name}
             continue
-        efforts = [e for e in quota_economy.EFFORT_ORDER if e in (allowed if allowed is not None else timed_efforts(name))]
+        efforts = [e for e in user_scores.EFFORTS if e in (allowed if allowed is not None else timed_efforts(name))]
         if not efforts:
             out[name] = {"provider": provider, "model": name}
         for effort in efforts:
