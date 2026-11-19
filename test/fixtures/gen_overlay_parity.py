@@ -107,6 +107,23 @@ DOCUMENTS = {
             "claude-sonnet-5-5": {"coding.faithfulness": entry(0.8, "2026-11-19")},
         },
     },
+    # Keys under `provider_names` (user_scores.resolve_model_key, score_layer): a moved name lands on the snapshot its maker
+    # moved it to, and the row's own id wins over it for a target both hold, whichever comes first in the file; a repository id
+    # lands on its own undated row; a provider-qualified key reads the maker's default, never the provider's declaration (an
+    # `other_weights` pair, a provider's spelling of a row, a retired name: the last lands on no row and is kept and ignored).
+    "schema_4_provider_names": {
+        "schema_version": 4,
+        "scores": {
+            "deepseek-v4-pro-0813": {"coding": entry(2.4, "2026-11-19"), "creativity": entry(2.0, "2026-11-19")},
+            "deepseek-v4-pro": {"coding": entry(1.3, "2026-11-19"), "tool_operation": entry(1.9, "2026-11-19")},
+            "deepseek-ai/deepseek-v4-pro": {"aesthetics": entry(2.2, "2026-11-19")},
+            "DeepSeek/DeepSeek-V4-Flash": {"tool_operation": entry(2.6, "2026-11-19"), "coding.execution": entry(1.6, "2026-11-19")},
+            "deepseek-v4.1-flash-1017": {"tool_operation": entry(1.1, "2026-11-19")},
+            "opencode/deepseek-v4-flash": {"creativity": entry(3.0, "2026-11-19")},
+            "mistral/ministral-14b-2512": {"coding": entry(2.0, "2026-11-19")},
+            "google/gemini-3.1-flash-lite-preview": {"coding": entry(2.0, "2026-11-19")},
+        },
+    },
 }
 
 

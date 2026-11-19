@@ -2,7 +2,8 @@
  * Routes a row of the AgentCompass parity grid (fixtures/gen_routing_parity.py) with the JS port and names why it differs.
  */
 import { rankCandidates } from "../src/allocator.js";
-import { DIRECT_SOURCES, healthKey, resolveModel, rowKey } from "../src/catalog.js";
+import { DIRECT_SOURCES, FAMILIES, MODELS, MODEL_ALIASES, canonicalModel, healthKey, resolveModel, rowKey } from "../src/catalog.js";
+import { resolveModelKey } from "../src/user-scores.js";
 
 export function routeRow(fixture, row) {
   const [poolRef, subset, profileIndex, pin] = row;
@@ -68,4 +69,21 @@ export function classifyBareRow(fixture, row) {
   const { result: js } = routeBareRow(fixture, row);
   const same = py && js ? py[0] === js[0] && (py[1] ?? null) === js[1] && Math.abs(py[2] - js[2]) <= SCORE_TOLERANCE : !py && !js;
   return { same, js, py };
+}
+
+/**
+ * A case of the resolution grid: `[key, source, provider, effort, bare]` of `resolveModel` on `endpoints` against `table`; on the
+ * shipped table also `rowKey`, `canonicalModel` on the endpoints and the row a score keyed by the name lands on. A refusal is
+ * `["!<error>"]`.
+ */
+export function resolutionRow(table, shipped, name, endpoints) {
+  let r;
+  try {
+    r = resolveModel(name, MODELS, MODEL_ALIASES, FAMILIES, table, endpoints);
+  } catch (err) {
+    return [`!${err.name}`];
+  }
+  const out = [r.key, r.source, r.provider, r.effort, r.bare];
+  if (shipped) out.push(rowKey(name), canonicalModel(name, MODEL_ALIASES, MODELS, FAMILIES, endpoints), resolveModelKey(name, MODELS, MODEL_ALIASES));
+  return out;
 }

@@ -72,6 +72,12 @@ SPELLINGS = MODEL_KEYS + [
     "claude-opus-9", "claude-sonnet-6", "gpt-6.2-sol-preview", "gemini-4-pro-exp", "grok-4-fast",
     "deepseek-r2-preview", "minimax-m4", "glm-6-flash", "claude-opus-5-5[1m]", "gpt-5.4",
     "o4-mini-2025-04-16", "totally-unknown-model", "gpt-6-astra-medium", "claude-opus-5-5-medium", "gemini-2.5-pro",
+    # provider_names (model_resolution.resolve_model): names under a maker's default, plain, as a Magpie preset or a Cindy
+    # harness lists them (`<provider>/<name>`) and decorated; a repository id; a provider's declared spelling of a row; a retired
+    # pair and `other_weights` pairs (no row on that provider: out of automatic routing, launched when named).
+    "deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v4.1-flash", "deepseek/deepseek-v4-pro", "openrouter/deepseek/deepseek-v4-pro",
+    "DeepSeek-V4-Pro-high", "deepseek-v4-flash-latest", "deepseek-ai/DeepSeek-V4-Pro", "siliconflow/deepseek-ai/DeepSeek-V4-Pro",
+    "mistral/ministral-14b-2512", "google/gemini-3.1-flash-lite-preview", "opencode/deepseek-v4-flash", "vivgrid/deepseek-v4-flash-high",
 ]
 # `default` alone is a model listed with no levels (its one configuration, audit/gateway_coverage.py); `none`, `minimal` and `ultra`
 # are the efforts off the panel's measured scale. The last subset is also the whole-catalog row's.
@@ -92,6 +98,11 @@ POOLS = [
     # A family row beside the model it folds to, each pinned in turn: it is another model.
     ["claude-opus-5-5", "claude-opus-9"],
     ["claude-opus-9", "claude-opus-5-5"],
+    # A pair with no row on its provider first (pinned in turn), beside the row the same name is elsewhere; a moved name beside
+    # the snapshot it reads and the repository id of the weights it served before.
+    ["opencode/deepseek-v4-flash", "deepseek/deepseek-v4-flash", "deepseek-v4.1-flash-1017", "gpt-6-luna"],
+    ["google/gemini-3.1-flash-lite-preview", "gemini-3.1-flash-lite", "mistral/ministral-8b-2512", "deepseek-v4-pro"],
+    ["deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-ai/DeepSeek-V4-Pro", "vivgrid/deepseek-v4-flash"],
 ]
 EVERY_ROW = list(MODEL_KEYS)
 KINDS = list(task_intake.WORK_KINDS)
@@ -267,6 +278,56 @@ for case, provider in enumerate(BARE_PROVIDERS):
                 result = ["!" + type(err).__name__, None, None]
             bare_rows.append([case, profile_index, pin_model, result])
 
+# Resolution itself (model_resolution.resolve_model) for names on the endpoints a caller knows serve them, against the shipped
+# provider_names table and against a constructed one (both sides read the table from the fixture) whose providers declare one
+# name differently, which no shipped declaration does: `conflict`. On the shipped table each case also gives row_key (no
+# endpoint, as a bundle's model is read), the model a name is on its endpoints as a value read again later (the spelling
+# auto_bundles.default_profile gives a bundle for a row a provider declares whose id reads another row, and for a name with no
+# row there; else account_fleet.stored_form's: the key when it reads back to itself, else the name as given; a family guess or
+# an unknown name is its own model) and the row a score keyed by the name lands on (user_scores.resolve_model_key).
+from model_resolution import DIRECT_SOURCES, PROVIDER_NAME_STATUSES, family_patterns, provider_name_table, resolve_model  # noqa: E402
+
+CONSTRUCTED = copy.deepcopy(provider_name_table(base))
+CONSTRUCTED["rows"].setdefault("alpha", {})["deepseek-v4-pro"] = {"model": "deepseek-v4-pro-0813"}
+CONSTRUCTED["rows"].setdefault("beta", {})["deepseek-v4-pro"] = {"model": "deepseek-v4-pro"}
+CONSTRUCTED["rows"].setdefault("gamma", {})["deepseek-v4-pro"] = {"model": "deepseek-v4-pro-0813"}
+CONSTRUCTED["rows"].setdefault("delta", {})["deepseek-v4-pro"] = {"model": None, "status": "retired"}
+RESOLUTION_NAMES = [
+    "deepseek-v4-pro", "DeepSeek-V4-Pro", "deepseek-v4-pro-high", "deepseek-v4-pro:max", "deepseek-v4-pro-latest", "deepseek-v4-pro-20260813",
+    "deepseek-v4-flash", "deepseek-v4.1-flash", "deepseek-v4.1-flash-preview", "deepseek/deepseek-v4-pro", "openrouter/deepseek/deepseek-v4-pro",
+    "deepseek-ai/DeepSeek-V4-Pro", "deepseek-ai/deepseek-v4-flash", "siliconflow/deepseek-ai/DeepSeek-V4-Pro", "nvidia/deepseek-ai/deepseek-v4.1-flash",
+    "deepseek-v4-pro-0813", "deepseek-v4.1-flash-1017", "opencode/deepseek-v4-flash", "OpenCode/DeepSeek-V4-Flash", "vivgrid/deepseek-v4-flash-high",
+    "google/gemini-3.1-flash-lite-preview", "gemini-3.1-flash-lite-preview", "Google/Gemini-3.1-Flash-Lite-Preview:low", "mistral/ministral-14b-2512",
+    "mistral/Ministral-3B-2512", "ministral-8b-2512", "claude-opus-5-5", "claude-opus-9", "totally-unknown-model",
+]
+RESOLUTION_ENDPOINTS = [[], ["deepseek"], ["opencode"], ["vivgrid"], ["Google"], ["mistral"], ["opencode", "vivgrid"], ["opencode", "deepseek"],
+                        ["alpha", "beta"], ["beta", "alpha"], ["alpha", "gamma"], ["alpha", "delta"]]
+TABLES = {"shipped": provider_name_table(base), "constructed": CONSTRUCTED}
+
+
+def resolved_on(name, endpoints, table):
+    try:
+        r = resolve_model(name, base["models"], base.get("aliases") or {}, family_patterns(base), table, tuple(endpoints))
+    except Exception as err:  # noqa: BLE001 - a refusal is a result to compare
+        return ["!" + type(err).__name__]
+    out = [r["key"], r["source"], r["provider"], r["effort"], r["bare"]]
+    if table is TABLES["shipped"]:
+        own = f"{r['provider']}/{account_fleet.model_leaf(name)}".lower()
+        reads_back = r["key"] is not None and account_fleet.canonical(r["key"], base) == r["key"]
+        if r["source"] in PROVIDER_NAME_STATUSES:
+            stored = own
+        elif r["source"] not in DIRECT_SOURCES or r["key"] is None:
+            stored = name
+        elif reads_back:
+            stored = r["key"]
+        else:
+            stored = own if r["source"] == "provider" else account_fleet.split_model_effort(name)[0]
+        out += [account_fleet.row_key(name, base), stored, user_scores.resolve_model_key(name, base)]
+    return out
+
+
+resolution = [[t, n, list(e), resolved_on(n, e, TABLES[t])] for t in TABLES for n in RESOLUTION_NAMES for e in RESOLUTION_ENDPOINTS]
+
 fixture = {
     "source": {"repo": "AgentCompass", "commit": args.commit, "file": "skills/agent-compass/scripts/allocator.py"},
     "now": NOW.isoformat(),
@@ -282,6 +343,8 @@ fixture = {
     "bare_providers": BARE_PROVIDERS,
     "bare_models": EVERY_ROW,
     "bare_rows": bare_rows,
+    "provider_tables": TABLES,
+    "resolution": resolution,
 }
 with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(fixture, fh, ensure_ascii=False, separators=(",", ":"))

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { classifyBareRow, classifyRow } from "./routing-parity-lib.mjs";
+import { classifyBareRow, classifyRow, resolutionRow } from "./routing-parity-lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -50,4 +50,18 @@ test("bare pool entries on a provider offer what account_fleet.dispatch_allowed_
   assert.deepEqual(different.slice(0, 5), []);
   // The case is in the grid: a provider with a table that does not list a model is routed at no effort of the model's own
   assert.ok(offTable.size > 0, "the grid holds a row routed at no effort");
+});
+
+test("names resolve as model_resolution.resolve_model resolves them on the endpoints that serve them (provider_names)", () => {
+  const different = [];
+  const sources = new Set();
+  for (const [table, name, endpoints, py] of FIXTURE.resolution) {
+    const js = resolutionRow(FIXTURE.provider_tables[table], table === "shipped", name, endpoints);
+    if (py[0]?.startsWith?.("!") ? !js[0]?.startsWith?.("!") : JSON.stringify(js) !== JSON.stringify(py)) different.push({ table, name, endpoints, js, py });
+    if (!py[0]?.startsWith?.("!")) sources.add(py[1]);
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+  // The grid reaches every way a declaration decides: a provider's row, a maker's default, no row there (both statuses), and
+  // providers that disagree.
+  for (const source of ["provider", "default", "retired", "other_weights", "conflict", "exact", "alias"]) assert.ok(sources.has(source), source);
 });

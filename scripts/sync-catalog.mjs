@@ -3,7 +3,7 @@
  * Generate the data tables of this plugin from AgentCompass's public reference data at the pinned commit
  * (`scripts/agentcompass-pin.mjs`; the checkout is `MAGPIE_AGENTCOMPASS_REPO` or `--agentcompass-repo <path>`):
  *
- *   src/catalog.js         the GENERATED block: `references/accounts.json` (model rows, aliases, families, launch efforts,
+ *   src/catalog.js         the GENERATED block: `references/accounts.json` (model rows, aliases, families, provider names, launch efforts,
  *                          route scopes, scoring policy) and `plan-templates.json` (plan windows)
  *   src/reference-data.js  the whole file: `five-axis-scores.json` (panel targets with ceilings, per-model category scores,
  *                          durations, usd per hour, fast mode, plan capacities, the effort an effort name off the scale
@@ -62,6 +62,23 @@ const isRow = (row) => row && typeof row === "object" && !Array.isArray(row);
 const rowsOf = (table) => Object.entries(table || {}).filter(([, row]) => isRow(row));
 const sortedKeys = (obj) => Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]]));
 
+/**
+ * `provider_names` as resolution reads it (`model_resolution.provider_name_table`): `{ defaults: { name: declaration }, rows:
+ * { provider: { name: declaration } } }`, each declaration `{ model, status?, canonical_id? }` (its citation dropped). A document
+ * without the table is refused, never read as declaring none.
+ */
+function providerNames(accounts) {
+  const table = accounts.provider_names;
+  if (!isRow(table) || !isRow(table.defaults) || !isRow(table.rows)) {
+    throw new Error(`${ACCOUNTS_PATH}: no provider_names table ({ statement, defaults: { name: declaration }, rows: { provider: { name: declaration } } })`);
+  }
+  const declaration = (d) => Object.fromEntries(["model", "status", "canonical_id"].filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+  return {
+    defaults: Object.fromEntries(rowsOf(table.defaults).map(([name, d]) => [name, declaration(d)])),
+    rows: Object.fromEntries(rowsOf(table.rows).map(([provider, names]) => [provider, Object.fromEntries(rowsOf(names).map(([name, d]) => [name, declaration(d)]))])),
+  };
+}
+
 export function buildCatalogTables(accounts, planTemplates) {
   const models = {};
   for (const [name, row] of rowsOf(accounts.models)) models[name] = dropProse(row);
@@ -97,6 +114,7 @@ export function buildCatalogTables(accounts, planTemplates) {
     MODELS: models,
     MODEL_ALIASES: accounts.aliases,
     FAMILIES: accounts.families.rows.map((row) => ({ pattern: row.pattern, models: row.models })),
+    PROVIDER_NAMES: providerNames(accounts),
     SUPERSEDED_MODELS: Object.fromEntries(rowsOf(accounts.superseded).map(([name, row]) => [name, row.by])),
     SAME_MODEL_CAPACITY_RULES: sameModel,
     DISPATCH_EFFORTS: accounts.dispatch_efforts,
