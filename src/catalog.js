@@ -1123,7 +1123,16 @@ export function splitEffortSuffix(rawModel) {
 }
 
 const isRow = (value) => value && typeof value === "object" && !Array.isArray(value);
-const knownNames = (models) => new Set(Object.keys(models || {}).filter((key) => isRow(models[key])));
+const knownCache = new WeakMap();
+/** The catalogue's row ids, and the same ids longest first (the family-prefix order); computed once per table, which no caller mutates. */
+function knownNames(models) {
+  const table = models || {};
+  if (!knownCache.has(table)) {
+    const known = new Set(Object.keys(table).filter((key) => isRow(table[key])));
+    knownCache.set(table, { known, byLength: [...known].sort((x, y) => y.length - x.length || (x < y ? -1 : 1)) });
+  }
+  return knownCache.get(table);
+}
 const regexes = new Map();
 
 function familyRegex(pattern) {
@@ -1225,7 +1234,7 @@ export function undecorated(rawName) {
  * the name itself asked for. `providers`: the endpoints the caller knows serve the name (`servingProviders`).
  */
 export function resolveModel(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES, providers = []) {
-  const known = knownNames(models);
+  const { known, byLength } = knownNames(models);
   const table = aliases || {};
   const names = providerNameTable(providerNames);
   const exact = (candidate) => {
@@ -1289,7 +1298,7 @@ export function resolveModel(rawModel, models = MODELS, aliases = MODEL_ALIASES,
     const target = row.models.find((t) => known.has(t));
     return found(target || null, target ? "family" : "unknown");
   }
-  for (const prefix of [...known].sort((a, b) => b.length - a.length || (a < b ? -1 : 1))) {
+  for (const prefix of byLength) {
     // A delimiter keeps gpt-6.10 from matching gpt-6.1.
     if (name.startsWith(`${prefix}-`) || name.startsWith(`${prefix}:`)) {
       const match = exact(prefix);
