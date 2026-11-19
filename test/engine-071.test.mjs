@@ -279,7 +279,7 @@ test("Mode B answers every effort on Magpie's effort scale: outside it the neare
   for (const unknown of ["turbo", "auto", "", null, undefined]) assert.equal(buildEffortAnswer(unknown), null, `${unknown}: no answer`);
 });
 
-// ---------------------------------------------------------------------------- provider_names (AgentCompass main at 162edf4)
+// ---------------------------------------------------------------------------- provider_names (AgentCompass v0.7.2)
 
 const DECLARED = [
   ...Object.keys(PROVIDER_NAMES.defaults).map((name) => [null, name]),
