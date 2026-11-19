@@ -73,7 +73,12 @@ SPELLINGS = MODEL_KEYS + [
     "deepseek-r2-preview", "minimax-m4", "glm-6-flash", "claude-opus-5-5[1m]", "gpt-5.4",
     "o4-mini-2025-04-16", "totally-unknown-model", "gpt-6-astra-medium", "claude-opus-5-5-medium", "gemini-2.5-pro",
 ]
-EFFORT_SUBSETS = [["high"], ["low", "high"], ["medium", "high", "xhigh"], ["low", "medium", "high", "xhigh", "max"]]
+# `default` alone is a model listed with no levels (its one configuration, audit/gateway_coverage.py); `none`, `minimal` and `ultra`
+# are the efforts off the panel's measured scale. The last subset is also the whole-catalog row's.
+EFFORT_SUBSETS = [
+    ["high"], ["low", "high"], ["medium", "high", "xhigh"], ["default"], ["none", "minimal", "high", "ultra"],
+    ["low", "medium", "high", "xhigh", "max"],
+]
 POOLS = [
     ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6-astra", "gpt-6.1-sol"],
     ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"],
