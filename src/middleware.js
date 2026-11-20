@@ -361,8 +361,52 @@ export function heldTurn(cont, sessionState, facts, { pins, candidateModels, opt
   };
 }
 
+/**
+ * `pinKeepsHold` for one request (contract R3). Every turn the request decides again (`replayedState`) asks it with the same pool,
+ * quotas, time and pins, and a held route is judged by ranking that pool, so each held route is judged once per request, not once per
+ * replayed turn. Nothing outlives the request: the next one is judged on its own options.
+ */
+function holdJudge(options, candidateModels, liveQuotas, now) {
+  const judged = new Map();
+  return (pins, session) => {
+    const held = { model: session.target || session.model, effort: session.effort, pinnedBundle: session.pinnedBundle, profile: sessionProfile(session) };
+    const key = JSON.stringify([pins, held]);
+    if (!judged.has(key)) judged.set(key, pinKeepsHold(pins, held, { ...options, candidateModels, quotas: liveQuotas, now }));
+    return judged.get(key);
+  };
+}
+
+/**
+ * `selectBestRoute` for one request, on its pool, catalog, quotas and time. A turn decided again from the history (`replayedState`)
+ * that was cold (its age is unknown, so a TTL-gated hold does not apply) is routed again with the same profile, pins and previous
+ * route as the turn after it, so a request on a runtime that never saw the session would rank one pool up to `MAX_REPLAY_DEPTH + 1`
+ * times on identical input: each distinct input is ranked once. Each caller gets a decision of its own to add its fields to.
+ */
+function routeDecider({ options, candidateModels, liveQuotas, now }) {
+  const decided = new Map();
+  return (profile, { unhealthyModels, minContextTokens, pins, continuity }) => {
+    const key = JSON.stringify([profile, unhealthyModels, minContextTokens, pins, continuity]);
+    if (!decided.has(key)) {
+      decided.set(key, selectBestRoute(profile, {
+        candidateModels,
+        catalog: options.catalog,
+        unhealthyModels,
+        minContextTokens,
+        quotas: liveQuotas,
+        meteredOk: options.meteredOk,
+        userScores: options.userScores,
+        now,
+        ...pins,
+        continuity,
+      }));
+    }
+    const decision = decided.get(key);
+    return decision && typeof decision === "object" ? { ...decision } : decision;
+  };
+}
+
 function routeClaimed(body, ctx, env, depth = 0) {
-  const { options, store, now, candidateModels, hasExplicitCandidates, canRewriteModel } = env;
+  const { options, store, now, candidateModels, hasExplicitCandidates, canRewriteModel, liveQuotas, judgeHold } = env;
   const facts = extractRequestFacts(body, ctx);
   const sessionKey = facts.sessionKey || computeSessionKey(body, ctx, facts.firstWords);
   const chain = turnChain(body, facts);
@@ -379,13 +423,12 @@ function routeClaimed(body, ctx, env, depth = 0) {
   }
   const anchor = chain?.stamp || "";
   const pins = mergePinOptions(pinOptionsOf(options), body, body.task);
-  const liveQuotas = loadLiveQuotas(options, now);
 
   let cont = evaluateProviderContinuation(facts, sessionState, {
     now,
     pins,
     // A pin keeps the hold only on a bundle it names in this pool that can run (contract R3); a malformed one never does.
-    pinKeepsHold: (session) => pinKeepsHold(pins, { model: session.target || session.model, effort: session.effort, pinnedBundle: session.pinnedBundle, profile: sessionProfile(session) }, { ...options, candidateModels: candidateModels, quotas: liveQuotas, now }),
+    pinKeepsHold: (session) => judgeHold(pins, session),
     affinityMode,
     availableModels: candidateModels,
     unhealthyModels: options.unhealthyModels,
@@ -467,16 +510,10 @@ function routeClaimed(body, ctx, env, depth = 0) {
   }
   const minContextTokens = cont.why === "outgrown" ? Number(facts.estimatedInputTokens || 0) : 0;
 
-  const decision = selectBestRoute(profile, {
-    candidateModels,
-    catalog: options.catalog,
+  const decision = env.decide(profile, {
     unhealthyModels,
     minContextTokens,
-    quotas: liveQuotas,
-    meteredOk: options.meteredOk,
-    userScores: options.userScores,
-    now,
-    ...pins,
+    pins,
     continuity: {
       previousModel: cont.previousModel || null,
       previousEffort: cont.previousEffort || null,
@@ -691,6 +728,8 @@ export function onRequest(body, ctx = {}) {
     if (!decision && isClaimedModel) {
       // 2. Zero-latency (< 2 ms) synchronous execution inside `moejs`. A hooks' route this pool can't take still
       // carries the classifier's answer.
+      // The quotas are read once for the request: every turn it decides again reads the same.
+      const liveQuotas = loadLiveQuotas(options, now);
       const routed = routeClaimed(body, stateRoute?.profile ? { ...ctx, profile: stateRoute.profile } : ctx, {
         options,
         store,
@@ -698,6 +737,9 @@ export function onRequest(body, ctx = {}) {
         candidateModels,
         hasExplicitCandidates,
         canRewriteModel,
+        liveQuotas,
+        judgeHold: holdJudge(options, candidateModels, liveQuotas, now),
+        decide: routeDecider({ options, candidateModels, liveQuotas, now }),
       });
       decision = routed.decision;
       // Magpie's log is where a gateway operator sees that a pinned model is too slow for a live loop
