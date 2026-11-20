@@ -22,6 +22,7 @@
 
 import {
   blockedRefusal,
+  candidateModelName,
   candidateOffers,
   effortGoneWarning,
   heldBundle,
@@ -38,7 +39,7 @@ import {
   sessionProfile,
   selectBestRoute,
 } from "./allocator.js";
-import { MAGPIE_HOST, canonicalModel, catalogTables, expandHostProviders, magpieOptions, providerNamesOf, servedModel, splitEffortSuffix } from "./catalog.js";
+import { MAGPIE_HOST, canonicalModel, catalogTables, expandHostProviders, magpieOptions, modelPinProblem, pinGiven, providerNamesOf, pyStrip, servedModel, splitEffortSuffix } from "./catalog.js";
 import { withoutUnconstrainingTag } from "./fleet.js";
 
 /** `canonicalModel` under a host's `options.catalog` (its models, aliases and `provider_names` table). */
@@ -405,6 +406,33 @@ function routeDecider({ options, candidateModels, liveQuotas, now }) {
   };
 }
 
+/**
+ * A name the caller typed and the pool lists is the name sent. Magpie may list one row under several names on one preset
+ * (`deepseek/deepseek-flash` and `deepseek/deepseek-v4-flash`): a pin names every listing of its row there, they rank alike, and the
+ * route may be a listing the caller did not type. The pool's entry that spells the typed name (case and effort aside; a bare name
+ * also as the entry's own name after its `<preset>/`), on the route's preset, of the route's row, and offering the route's effort
+ * (contract R2), is sent instead, with the bundle of that entry. With no name typed, or none such listed, the route stays: the
+ * choice among listings is the ranking's. The engine's ranking is AgentCompass's (the parity fixtures); the name sent is Magpie's.
+ */
+function typedListing(target, effort, pins, candidateModels, catalog) {
+  const pin = pins.constraintModel;
+  if (!target || !pinGiven(pin) || modelPinProblem(pin) !== null || !Array.isArray(candidateModels)) return null;
+  const typed = splitEffortSuffix(pyStrip(String(pin))).name.toLowerCase();
+  const routed = listedKey(target).toLowerCase();
+  if (routed === typed) return null;
+  const presetOf = (name) => (name.includes("/") ? name.slice(0, name.indexOf("/")) : "");
+  const spells = (name) => name === typed || (!typed.includes("/") && name.includes("/") && name.slice(name.indexOf("/") + 1) === typed);
+  const row = catalogCanonical(target, catalog);
+  const entry = candidateModels.find((candidate) => {
+    const name = candidateModelName(candidate);
+    const low = name.toLowerCase();
+    return spells(low) && presetOf(low) === presetOf(routed) && catalogCanonical(name, catalog) === row && candidateOffers([candidate], name, effort, catalog, pins);
+  });
+  if (!entry) return null;
+  const name = candidateModelName(entry);
+  return { target: name, bundle: heldBundle([entry], name, effort, catalog, pins) };
+}
+
 function routeClaimed(body, ctx, env, depth = 0) {
   const { options, store, now, candidateModels, hasExplicitCandidates, canRewriteModel, liveQuotas, judgeHold } = env;
   const facts = extractRequestFacts(body, ctx);
@@ -447,21 +475,25 @@ function routeClaimed(body, ctx, env, depth = 0) {
     if (turn.gone) {
       cont = turn.gone;
     } else {
-      const { target, effort: heldEffort, keptEffort, pool } = turn;
+      const { keptEffort, pool } = turn;
+      const typed = typedListing(turn.target, turn.effort, pins, candidateModels, options.catalog);
+      const target = typed ? typed.target : turn.target;
+      const bundle = typed ? typed.bundle : pool ? heldBundle(pool, target, turn.effort, options.catalog, pins) : null;
+      const heldEffort = turn.effort;
       const heldAccounts = liveQuotas ? listQuotaAccounts(liveQuotas, now, options.catalog?.policy) : undefined;
       const heldWarnings = liveQuotas ? quotaAccountWarnings(liveQuotas, now, options.catalog?.policy) : [];
-      const stepWarnings = heldEffort === keptEffort ? [] : [`${target}: effort ${keptEffort} is no longer offered; held at ${heldEffort}`];
+      const stepWarnings = turn.effort === keptEffort ? [] : [`${target}: effort ${keptEffort} is no longer offered; held at ${turn.effort}`];
       return {
         facts,
         sessionKey,
-        record: { ...turn.record, anchor },
+        record: { ...turn.record, model: target, effort: heldEffort, anchor },
         decision: {
           ok: true,
           targetModel: target,
           canonicalModel: catalogCanonical(cont.model, options.catalog),
           targetEffort: heldEffort,
           modelWithEffort: `${target}:${heldEffort}`,
-          bundle: pool ? heldBundle(pool, target, heldEffort, options.catalog, pins) : null,
+          bundle: bundle ? { ...bundle, effort: heldEffort } : null,
           canRewriteModel,
           hasExplicitCandidates,
           ...(heldAccounts ? { accounts: heldAccounts } : {}),
@@ -586,6 +618,11 @@ function routeClaimed(body, ctx, env, depth = 0) {
       options
     );
     if (!candidateModels || candidateOffers(candidateModels, decision.targetModel, kept, options.catalog)) finalEffort = kept;
+  }
+  const typed = typedListing(decision.targetModel, finalEffort, pins, candidateModels, options.catalog);
+  if (typed) {
+    decision.targetModel = typed.target;
+    decision.bundle = typed.bundle;
   }
   decision.targetEffort = finalEffort;
   decision.modelWithEffort = `${decision.targetModel}:${finalEffort}`;
@@ -906,6 +943,7 @@ export function onProvider(body, ctx = {}) {
 
     if (needProviderRoute) {
       const store = options.continuityStore || defaultContinuityStore;
+      const pins = mergePinOptions(pinOptionsOf(options), prevDecision.pins);
       const routed = selectBestRoute(prevProfile, {
         candidateModels: providerPool,
         catalog: options.catalog,
@@ -920,19 +958,24 @@ export function onProvider(body, ctx = {}) {
         now,
         // The rows on the other presets: a model named with another preset's prefix names those, never this preset's.
         pinOnlyModels: elsewhere,
-        ...mergePinOptions(pinOptionsOf(options), prevDecision.pins),
+        ...pins,
       });
       logRouteWarnings(routed.warnings);
       if (routed.ok && routed.targetModel) {
+        const routedEffort = routed.targetEffort || prevDecision.targetEffort || "high";
+        const typed = typedListing(routed.targetModel, routedEffort, pins, providerPool, options.catalog);
+        const targetModel = typed ? typed.target : routed.targetModel;
+        const bundle = typed ? typed.bundle : routed.bundle;
+        const targetEffort = routedEffort;
         const updated = {
           ...prevDecision,
           ok: true,
           accountBlocked: false,
-          targetModel: routed.targetModel,
+          targetModel,
           canonicalModel: routed.canonicalModel,
-          targetEffort: routed.targetEffort || prevDecision.targetEffort || "high",
-          modelWithEffort: `${routed.targetModel}:${routed.targetEffort || prevDecision.targetEffort || "high"}`,
-          bundle: routed.bundle,
+          targetEffort,
+          modelWithEffort: `${targetModel}:${targetEffort}`,
+          bundle,
           profile: routed.profile,
           selectedAccount: routed.selectedAccount ?? prevDecision.selectedAccount ?? null,
           quota: routed.quota ?? prevDecision.quota ?? null,
