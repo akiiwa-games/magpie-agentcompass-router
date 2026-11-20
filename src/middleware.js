@@ -1126,9 +1126,10 @@ export function onProvider(body, ctx = {}) {
       accountBlocked: false,
       targetModel: prov.model.trim(),
       targetEffort: prevDecision?.targetEffort || "high",
-      // The provider's own model: what `onRequest` sent for its route says nothing of it.
-      sentEffort: undefined,
     };
+    // The provider's own model, sent by the one rule on a pool of that model alone: what `onRequest` sent for its route says
+    // nothing of it.
+    withSentEffort(fallbackDecision, [prov.model.trim()], options.catalog);
     if (prevDecision && ctx.state && typeof ctx.state === "object") {
       ctx.state.agentcompass = fallbackDecision;
       ctx.state.route = fallbackDecision;
