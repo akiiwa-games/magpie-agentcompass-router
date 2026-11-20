@@ -9,7 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { classifyBareRow, classifyRow, resolutionRow } from "./routing-parity-lib.mjs";
+import { SCORE_TOLERANCE, classifyBareRow, classifyRow, hostRow, resolutionRow, routePinRow, windowRow } from "./routing-parity-lib.mjs";
+import { modelPinProblem } from "../src/catalog.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -64,4 +65,41 @@ test("names resolve as model_resolution.resolve_model resolves them on the endpo
   // The grid reaches every way a declaration decides: a provider's row, a maker's default, no row there (both statuses), and
   // providers that disagree.
   for (const source of ["provider", "default", "retired", "other_weights", "conflict", "exact", "alias"]) assert.ok(sources.has(source), source);
+});
+
+test("a Magpie list id reads its preset's catalogs (host_providers.magpie) only under the Magpie adapter", () => {
+  assert.ok(FIXTURE.host_rows.length > 0);
+  const different = [];
+  let expanded = 0;
+  for (const [name, served, ...py] of FIXTURE.host_rows) {
+    const js = hostRow(name);
+    if (JSON.stringify(js) !== JSON.stringify(py)) different.push({ name, js, py });
+    if (served.length !== 1 || served[0] !== name.split("/")[0]) expanded += 1;
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+  assert.ok(expanded > 0, "the grid holds a preset the table maps");
+});
+
+test("a row key that is also a declared name binds its own row's windows, never read again as a name", () => {
+  assert.ok(FIXTURE.window_rows.length > 0);
+  for (const [key, spec, py] of FIXTURE.window_rows) assert.deepEqual(windowRow(key, spec), py, key);
+});
+
+test("a named model names the bundles allocator.plan names over a pool of several providers, filtered or not, in both orders", () => {
+  assert.ok(FIXTURE.pin_rows.length > 100);
+  const different = [];
+  for (const row of FIXTURE.pin_rows) {
+    const [jsResult, jsNamed] = routePinRow(FIXTURE, row);
+    const [py, pyNamed] = row.slice(5);
+    const same = py && jsResult
+      ? py[0] === jsResult[0] && (py[1] ?? null) === jsResult[1] && Math.abs(py[2] - jsResult[2]) <= SCORE_TOLERANCE
+      : !py && !jsResult;
+    if (!same || JSON.stringify(jsNamed) !== JSON.stringify(pyNamed)) different.push({ row: row.slice(0, 5), js: [jsResult, jsNamed], py: [py, pyNamed] });
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+});
+
+test("a malformed name is refused where the caller hands it over, as model_resolution.model_pin_problem refuses it", () => {
+  assert.ok(FIXTURE.pin_names.some(([, bad]) => bad) && FIXTURE.pin_names.some(([, bad]) => !bad));
+  for (const [name, bad] of FIXTURE.pin_names) assert.equal(modelPinProblem(name) !== null, bad, JSON.stringify(name));
 });

@@ -22,7 +22,13 @@ import {
   sessionProfile,
   selectBestRoute,
 } from "./allocator.js";
-import { canonicalModel, catalogTables, providerNamesOf } from "./catalog.js";
+import { canonicalModel, catalogTables, magpieOptions, providerNamesOf } from "./catalog.js";
+
+/** `canonicalModel`'s table arguments under a host's `options.catalog`. */
+const catalogArgs = (catalog) => {
+  const names = catalogTables(catalog);
+  return [names.aliases, names.models, names.families, [], names.providerNames];
+};
 import {
   computeSessionKey,
   defaultContinuityStore,
@@ -145,7 +151,7 @@ export async function onRequest(body, ctx = {}) {
     return undefined;
   }
 
-  const options = ctx.options || {};
+  const options = magpieOptions(ctx.options);
   const facts = extractRequestFacts(body, ctx);
 
   if (!shouldRouteRequest(facts.model, options)) {
@@ -409,7 +415,7 @@ export async function onRequest(body, ctx = {}) {
   let finalEffort = decision.targetEffort;
   if (
     sessionState &&
-    canonicalModel(decision.targetModel) === canonicalModel(sessionState.model) &&
+    canonicalModel(decision.targetModel, ...catalogArgs(options.catalog)) === canonicalModel(sessionState.model, ...catalogArgs(options.catalog)) &&
     cont.why !== "cold" &&
     cont.why !== "compacted" &&
     cont.why !== "first" &&
@@ -490,7 +496,7 @@ export async function onRequest(body, ctx = {}) {
 }
 
 export async function onResponse(reply, ctx = {}) {
-  const options = ctx?.options || {};
+  const options = magpieOptions(ctx?.options);
   const store = options.continuityStore || defaultContinuityStore;
   const now = Number.isFinite(options.now) ? Number(options.now) : Date.now();
   // An unrouted request was the client's own choice: it must not start a session that later turns hold.

@@ -73,9 +73,13 @@ function providerNames(accounts) {
     throw new Error(`${ACCOUNTS_PATH}: no provider_names table ({ statement, defaults: { name: declaration }, rows: { provider: { name: declaration } } })`);
   }
   const declaration = (d) => Object.fromEntries(["model", "status", "canonical_id"].filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+  // `host_providers[host][preset]`: the models.dev catalog ids a host's preset id serves (Magpie's `presets.go`), read only where
+  // that host's preset id is held (`model_resolution.expand_host_providers`); a table without it maps no preset.
+  const hosts = isRow(table.host_providers) ? table.host_providers : {};
   return {
     defaults: Object.fromEntries(rowsOf(table.defaults).map(([name, d]) => [name, declaration(d)])),
     rows: Object.fromEntries(rowsOf(table.rows).map(([provider, names]) => [provider, Object.fromEntries(rowsOf(names).map(([name, d]) => [name, declaration(d)]))])),
+    host_providers: Object.fromEntries(rowsOf(hosts).map(([host, presets]) => [host, Object.fromEntries(rowsOf(presets).map(([preset, e]) => [preset, { providers: [...(e.providers || [])] }]))])),
   };
 }
 

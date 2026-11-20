@@ -2,7 +2,8 @@
  * Routes a row of the AgentCompass parity grid (fixtures/gen_routing_parity.py) with the JS port and names why it differs.
  */
 import { rankCandidates } from "../src/allocator.js";
-import { DIRECT_SOURCES, FAMILIES, MODELS, MODEL_ALIASES, canonicalModel, healthKey, resolveModel, rowKey } from "../src/catalog.js";
+import { DIRECT_SOURCES, FAMILIES, MODELS, MODEL_ALIASES, PROVIDER_NAMES, canonicalModel, healthKey, magpieOptions, providerNamesOf, resolveListed, resolveModel, rowKey } from "../src/catalog.js";
+import { applicableWindows } from "../src/quota-pools.js";
 import { resolveModelKey } from "../src/user-scores.js";
 
 export function routeRow(fixture, row) {
@@ -76,6 +77,52 @@ export function classifyBareRow(fixture, row) {
  * shipped table also `rowKey`, `canonicalModel` on the endpoints and the row a score keyed by the name lands on. A refusal is
  * `["!<error>"]`.
  */
+/**
+ * A Magpie list id as the port reads it: under the table the Magpie adapter gives (`magpieOptions`), with no host, and the model
+ * part on an account of another host whose provider id is the preset's; each `[key, source, provider, effort, bare]`.
+ */
+export function hostRow(name) {
+  const fields = (r) => [r.key, r.source, r.provider, r.effort, r.bare];
+  const magpie = providerNamesOf(magpieOptions({}).catalog);
+  const at = name.indexOf("/");
+  return [
+    fields(resolveListed(name, MODELS, MODEL_ALIASES, FAMILIES, magpie)),
+    fields(resolveListed(name, MODELS, MODEL_ALIASES, FAMILIES, PROVIDER_NAMES)),
+    fields(resolveModel(name.slice(at + 1), MODELS, MODEL_ALIASES, FAMILIES, PROVIDER_NAMES, [name.slice(0, at)])),
+  ];
+}
+
+/** The windows a row key binds, the key matched as it is (`applicableWindows` with the key as the resolved name). */
+export const windowRow = (key, spec) => applicableWindows(spec, key, { windows: [] }, null, key).map(([wid]) => wid);
+
+/**
+ * A named model over a pool of several providers: each bundle a pool entry with its id, provider and flags (`served` for the
+ * endpoints a derived bundle read its name on, `presets` for the Magpie preset ids it is listed under), the filtered one marked
+ * unavailable when that is the filter. `[result, named ids]`.
+ */
+export function routePinRow(fixture, row) {
+  const [poolName, filter, target, order, pin] = row;
+  let pool = fixture.pin_pools[poolName].map((b) => {
+    const { _served, _presets, ...rest } = b;
+    const entry = { ...rest, ...(_served ? { served: _served } : {}), ...(_presets ? { presets: _presets } : {}) };
+    if (b.id !== target) return entry;
+    if (filter === "disabled") entry.disabled = true;
+    if (filter === "discovery_unavailable") entry.discovery_unavailable = "model not detected by discovery for 7+ days";
+    if (filter === "other_effort") Object.assign(entry, { effort: "low", efforts: ["low"] });
+    return entry;
+  });
+  if (order === 1) pool = [...pool].reverse();
+  const ranked = rankCandidates(fixture.profiles[fixture.pin_profile], {
+    candidateModels: pool,
+    now: Date.parse(fixture.now),
+    constraintModel: pin,
+    ...(filter === "unavailable" ? { unavailable: [target] } : {}),
+  });
+  const top = ranked.selected;
+  const named = ranked.allCandidates.filter((c) => !c.excluded.includes("explicit model constraint")).map((c) => c.id).sort();
+  return [top ? [top.model, top.effort ?? null, top.score] : null, named];
+}
+
 export function resolutionRow(table, shipped, name, endpoints) {
   let r;
   try {

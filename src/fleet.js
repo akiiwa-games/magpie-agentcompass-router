@@ -22,6 +22,7 @@ import {
   PROVIDER_NAMES,
   SCORING_POLICY,
   healthKey,
+  listedPreset,
   nameFixesEffort,
   resolveListed,
   splitEffortSuffix,
@@ -167,8 +168,12 @@ export function effortRows(entry, fleet) {
   else efforts = bareEfforts(provider, model, fleet);
   const own = listed.length > 0 ? listed : null;
   const split = efforts.length > 1 && obj.id;
+  // A Magpie list id is offered on its preset: the preset id as Magpie gives it, and the catalogs it serves, so a name the user
+  // prefixes with either names this row (`account_fleet.bundle_presets`, `bundle_providers`). Only the Magpie adapter's table has a host.
+  const preset = obj.presets ? null : listedPreset(modelName, fleet.providerNames);
   return efforts.map((effort) => ({
     ...obj,
+    ...(preset ? { presets: [preset.preset], ...(obj.served ? {} : { served: preset.served }) } : {}),
     model,
     effort,
     provider,

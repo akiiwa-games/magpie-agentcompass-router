@@ -8,7 +8,11 @@ MAGPIE_AGENTCOMPASS_COMMIT, or test/fixtures/agentcompass-pin.json. Nothing abou
 The grid crosses model spellings, effort subsets, how the user pins, and task profiles (the 11 work kinds at each depth, a second
 kind, access, image input, fast, hours, the task count, and explicit demands beside the projected ones). Both sides get the same explicit bundles and the same profile, no usage and
 no local state; `allocator.plan` is the reference. test/routing-parity.test.mjs routes each row with the JS port and compares
-the winner and its score. Without --sample the whole grid is written, for a local report; the committed fixture is a sample.
+the winner and its score. Beside the grid: names read by `model_resolution.resolve_model` (multi-slash spellings, endpoints
+whose ids differ, a constructed table), Magpie list ids read through `expand_host_providers` (`host_rows`), row keys bound to
+quota windows as they are (`window_rows`), and named models over pools of several providers with a filter on one bundle, in both
+orders (`pin_rows`: the winner and the bundles `account_fleet.pin_matching_bundles` names). Without --sample the whole grid is
+written, for a local report; the committed fixture is a sample.
 Reads AgentCompass only through `git archive <commit>`, never a working tree.
 """
 import argparse
@@ -58,6 +62,7 @@ import account_fleet  # noqa: E402
 import axis_scores  # noqa: E402
 import user_scores  # noqa: E402
 import task_intake  # noqa: E402
+import quota_pools  # noqa: E402
 from capability_catalog import compose  # noqa: E402
 
 base = accounts_override.normalize(json.loads(open(os.path.join(references, "accounts.json"), encoding="utf-8-sig").read()))
@@ -78,6 +83,8 @@ SPELLINGS = MODEL_KEYS + [
     "deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v4.1-flash", "deepseek/deepseek-v4-pro", "openrouter/deepseek/deepseek-v4-pro",
     "DeepSeek-V4-Pro-high", "deepseek-v4-flash-latest", "deepseek-ai/DeepSeek-V4-Pro", "siliconflow/deepseek-ai/DeepSeek-V4-Pro",
     "mistral/ministral-14b-2512", "google/gemini-3.1-flash-lite-preview", "opencode/deepseek-v4-flash", "vivgrid/deepseek-v4-flash-high",
+    # `<preset>/<publisher>/<model>` (model_resolution.slash_suffixes): the full id, then what follows each `/`, then the last segment.
+    "google-vertex/openai/gpt-oss-120b-maas", "google-vertex/deepseek-ai/deepseek-v4.1-flash-maas", "google-vertex/openai/gpt-oss-120b-maas-high",
 ]
 # `default` alone is a model listed with no levels (its one configuration, audit/gateway_coverage.py); `none`, `minimal` and `ultra`
 # are the efforts off the panel's measured scale. The last subset is also the whole-catalog row's.
@@ -299,9 +306,11 @@ RESOLUTION_NAMES = [
     "deepseek-v4-pro-0813", "deepseek-v4.1-flash-1017", "opencode/deepseek-v4-flash", "OpenCode/DeepSeek-V4-Flash", "vivgrid/deepseek-v4-flash-high",
     "google/gemini-3.1-flash-lite-preview", "gemini-3.1-flash-lite-preview", "Google/Gemini-3.1-Flash-Lite-Preview:low", "mistral/ministral-14b-2512",
     "mistral/Ministral-3B-2512", "ministral-8b-2512", "claude-opus-5-5", "claude-opus-9", "totally-unknown-model",
+    "google-vertex/openai/gpt-oss-120b-maas", "openai/gpt-oss-120b-maas", "Google-Vertex/OpenAI/GPT-OSS-120B-MAAS:high",
+    "google-vertex/deepseek-ai/deepseek-v4.1-flash-maas-latest", "opencode-zen/deepseek-v4-flash", "opencode/opencode/deepseek-v4-flash",
 ]
 RESOLUTION_ENDPOINTS = [[], ["deepseek"], ["opencode"], ["vivgrid"], ["Google"], ["mistral"], ["opencode", "vivgrid"], ["opencode", "deepseek"],
-                        ["alpha", "beta"], ["beta", "alpha"], ["alpha", "gamma"], ["alpha", "delta"]]
+                        ["alpha", "beta"], ["beta", "alpha"], ["alpha", "gamma"], ["alpha", "delta"], ["google-vertex"], ["opencode-zen"]]
 TABLES = {"shipped": provider_name_table(base), "constructed": CONSTRUCTED}
 
 
@@ -312,7 +321,8 @@ def resolved_on(name, endpoints, table):
         return ["!" + type(err).__name__]
     out = [r["key"], r["source"], r["provider"], r["effort"], r["bare"]]
     if table is TABLES["shipped"]:
-        own = f"{r['provider']}/{account_fleet.model_leaf(name)}".lower()
+        own = (f"{r['provider']}/{r['bare']}" if r["source"] in PROVIDER_NAME_STATUSES
+               else f"{r['provider']}/{account_fleet.model_leaf(name)}").lower()
         reads_back = r["key"] is not None and account_fleet.canonical(r["key"], base) == r["key"]
         if r["source"] in PROVIDER_NAME_STATUSES:
             stored = own
@@ -327,6 +337,152 @@ def resolved_on(name, endpoints, table):
 
 
 resolution = [[t, n, list(e), resolved_on(n, e, TABLES[t])] for t in TABLES for n in RESOLUTION_NAMES for e in RESOLUTION_ENDPOINTS]
+
+# Magpie list ids `<preset>/<model>` (gateway.go modelObject). Where a Magpie preset id is held, model_resolution.expand_host_providers
+# replaces it by the models.dev catalogs `provider_names.host_providers.magpie` maps it to (auto_bundles.endpoint_providers on a
+# Magpie account); the same text with no endpoint reads its prefix as a provider (`plain`), and an account of another host whose
+# provider id is the same reads the preset id itself (`same_id`). Each: [key, source, provider, effort, bare].
+from model_resolution import expand_host_providers  # noqa: E402
+
+HOST_NAMES = ["opencode-zen/deepseek-v4-flash", "opencode-zen/DeepSeek-V4-Flash-high", "opencode-zen/deepseek-v4-flash:max",
+              "opencode-zen/deepseek-v4-pro", "opencode-zen/deepseek-ai/DeepSeek-V4-Pro", "together/deepseek-ai/DeepSeek-V4-Pro",
+              "moonshot/kimi-k3.1-pro", "qwen/qwen3.8-max", "xiaomi/mimo-v2.6-flash-free", "google-vertex/openai/gpt-oss-120b-maas",
+              "opencode/deepseek-v4-flash", "deepseek/deepseek-v4-pro"]
+
+
+def plain_on(name, endpoints):
+    try:
+        r = resolve_model(name, base["models"], base.get("aliases") or {}, family_patterns(base), TABLES["shipped"], tuple(endpoints))
+    except Exception as err:  # noqa: BLE001
+        return ["!" + type(err).__name__]
+    return [r["key"], r["source"], r["provider"], r["effort"], r["bare"]]
+
+
+host_rows = []
+for name in HOST_NAMES:
+    preset, rest = name.split("/", 1)
+    served = list(expand_host_providers([preset], "magpie", base))
+    magpie = plain_on(rest, served) if served != [preset] else plain_on(name, [])
+    host_rows.append([name, served, magpie, plain_on(name, []), plain_on(rest, [preset])])
+
+# A resolved row key is never read again as a name (account_fleet.row_spec; quota_pools.applicable_windows binds the row directly when
+# given a row key): each row id that is also a declared name (a moved name's undated row) against windows scoped to it, to the snapshot
+# its name reads, and to neither.
+MOVED_ROWS = sorted(k for k in TABLES["shipped"]["defaults"] if k in base["models"])
+window_rows = []
+for key in MOVED_ROWS:
+    snapshot = TABLES["shipped"]["defaults"][key]["model"]
+    spec = {"windows": {"own": {"hours": 168, "models": [key]}, "snapshot": {"hours": 168, "models": [snapshot]}, "any": {"hours": 168}}}
+    found = [wid for wid, _, _ in quota_pools.applicable_windows(spec, key, {"windows": []}, None, base)]
+    window_rows.append([key, spec, found])
+
+# Named models over a pool of several providers (account_fleet.pin_pool -> pin_matching_bundles; candidate_eval.pin_matched_ids): the
+# pool is every bundle before any filter, a name names the bundles of its row as each reads names, and the filters apply to the named
+# bundles only (owner, 2026-11-20): a bare name names its row on every account, a prefix `P/` is obeyed (the bundles `P` names, never
+# replaced when they cannot run), a prefix that names nothing in the pool is dropped and the rest read again from the start, and a
+# Magpie preset id (`_presets`) is a prefix that names its bundles. Each pool is routed in both orders. A filter is one of:
+# `disabled` (the user's checkbox), `discovery_unavailable`, `unavailable` (marked by the parent), `other_effort` (the bundle offers
+# only another effort than the one named). Of the states that keep a named bundle from running, host policy and holds are not in the
+# grid (the port has neither: its pool is the host's list, and it reads none of the launcher's records), nor an exhausted window (the
+# grid routes with no usage; the port's own tests cover it). Each row: [pool, filter, filtered bundle, order, pin, result, named ids].
+B = lambda bid, provider, model, **extra: {"id": bid, "provider": provider, "model": model, "effort": "high", **extra}
+PIN_POOLS = {
+    # a no-row pair beside the scored name
+    "no_row": [B("oc", "opencode", "opencode/deepseek-v4-flash"), B("ds", "deepseek", "deepseek/deepseek-v4-flash")],
+    # a repository id beside the moved bare name, and the snapshot it reads
+    "repository": [B("repo", "codex", "deepseek-ai/DeepSeek-V4-Pro"), B("bare", "claude", "deepseek-v4-pro"),
+                   B("snap", "pi", "deepseek-v4-pro-0813")],
+    # two unmeasured `vendor/name` pairs
+    "unmeasured": [B("va", "vendor-a", "vendor-a/novel-unmeasured"), B("vb", "vendor-b", "vendor-b/novel-unmeasured")],
+    # one row under two spellings on two providers
+    "one_row": [B("dsp", "deepseek", "deepseek/deepseek-v4-pro"), B("snap", "pi", "deepseek-v4-pro-0813")],
+    # a bare moved name on a serving endpoint (a derived bundle keeps the provider's qualified name and the name as listed)
+    "endpoint": [B("ep", "opencode", "opencode/deepseek-v4-flash", launch_model="deepseek-v4-flash", _served=["opencode"]),
+                 B("ds", "deepseek", "deepseek-v4.1-flash-1017", launch_model="deepseek/deepseek-v4-flash")],
+    # `<preset>/<publisher>/<model>` beside the row it reads
+    "slash": [B("gv", "google-vertex", "google-vertex/openai/gpt-oss-120b-maas"), B("oss", "codex", "gpt-oss-120b")],
+    # one row on two accounts, bare on one and `<maker>/<model>` on the other
+    "accounts": [B("a", "codex", "gpt-6.1-sol"), B("b", "pi", "openai/gpt-6.1-sol")],
+    # a Magpie preset whose id is not the catalog it serves (the unexpanded id kept beside the catalog), beside the maker's own
+    "preset": [B("oz", "magpie", "opencode/deepseek-v4-flash", launch_model="deepseek-v4-flash", _served=["opencode"],
+                 _presets=["opencode-zen"]), B("ds", "deepseek", "deepseek/deepseek-v4-flash")],
+}
+PIN_TEXTS = {
+    "no_row": ["opencode/deepseek-v4-flash", "OpenCode/DeepSeek-V4-Flash", "opencode/deepseek-v4-flash:high", "opencode/deepseek-v4-flash-high",
+               "deepseek/deepseek-v4-flash", "deepseek-v4-flash", "deepseek-v4-flash-high", "deepseek-v4.1-flash-1017"],
+    "repository": ["deepseek-ai/DeepSeek-V4-Pro", "DeepSeek-AI/DeepSeek-V4-Pro-high", "deepseek-ai/deepseek-v4-pro:high", "deepseek-v4-pro",
+                   "deepseek-v4-pro:high", "deepseek-v4-pro-0813", "deepseek/deepseek-v4-pro"],
+    "unmeasured": ["vendor-a/novel-unmeasured", "Vendor-A/Novel-Unmeasured:high", "vendor-a/novel-unmeasured-high", "novel-unmeasured",
+                   "openai/novel-unmeasured"],
+    "one_row": ["deepseek/deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4-pro-0813:high"],
+    "endpoint": ["deepseek-v4-flash", "DeepSeek-V4-Flash:high", "deepseek-v4-flash-high", "opencode/deepseek-v4-flash",
+                 "deepseek/deepseek-v4-flash", "deepseek-v4.1-flash-1017"],
+    "slash": ["google-vertex/openai/gpt-oss-120b-maas", "openai/gpt-oss-120b-maas", "gpt-oss-120b", "gpt-oss-120b-maas:high",
+              "google-vertex/openai/gpt-oss-120b-maas-high", "vendorx/google-vertex/openai/gpt-oss-120b-maas", "codex/openai/gpt-oss-120b"],
+    "accounts": ["gpt-6.1-sol", "GPT-6.1-Sol:high", "openai/gpt-6.1-sol", "codex/gpt-6.1-sol", "pi/gpt-6.1-sol:high", "vendorx/gpt-6.1-sol",
+                 "vendorx/codex/gpt-6.1-sol", "vendorx/vendory/gpt-6.1-sol", "claude/gpt-6.1-sol", "codex/gpt-6.1-astra"],
+    "preset": ["opencode-zen/deepseek-v4-flash", "OpenCode-Zen/deepseek-v4-flash:high", "opencode/deepseek-v4-flash", "deepseek-v4-flash",
+               "deepseek/deepseek-v4-flash", "magpie/deepseek-v4-flash", "vendorx/opencode-zen/deepseek-v4-flash", "opencode-zen/deepseek-v4-pro"],
+}
+# Names refused where the caller hands them over (`model_resolution.model_pin_problem`): each [name, malformed].
+PIN_NAMES = ["/gpt-6.1-sol", "openai/", "a//b", ":high", "openai/:high", "  ", "", None, 5, "auto:acct", "auto::codex:x", "auto:a/b:codex:x",
+             "auto:a:codex:", "gpt-6.1-sol", "openai/gpt-6.1-sol:high", "google-vertex/openai/gpt-oss-120b-maas", "auto:a:codex:gpt-6.1-sol@high#2",
+             "gpt-6.1-sol-high", "a:b", "a: /b"]
+FILTERS = ["none", "disabled", "discovery_unavailable", "unavailable", "other_effort"]
+PIN_PROFILE = SINGLE_MODEL_PROFILES[1]
+
+
+def filtered(pool, flt, target):
+    out = []
+    for b in pool:
+        b = dict(b)
+        if b["id"] == target:
+            if flt == "disabled":
+                b["disabled"] = True
+            elif flt == "discovery_unavailable":
+                b["discovery_unavailable"] = "model not detected by discovery for 7+ days"
+            elif flt == "other_effort":
+                b["effort"], b["efforts"] = "low", ["low"]
+        out.append(b)
+    return out
+
+
+def route_pool(pool, pin, unavailable):
+    accounts = {}
+    for b in pool:
+        spec = accounts.setdefault(b["provider"], {"family": None, "billing": "subscription", "verified": True, "unmetered": True,
+                                                   "windows": {}, "capacity_usd": {}, "bundles": {}})
+        spec["bundles"][b["id"]] = {k: v for k, v in b.items() if k != "id"}
+    doc = {**base, "accounts": accounts}
+    constraints = {"model": pin}
+    task_raw = {"objective": "parity", "profile": PROFILES[PIN_PROFILE], "expected_hours": PROFILES[PIN_PROFILE]["expected_hours"],
+                "constraints": constraints, "disable_fast": True}
+    result = allocator.plan(task_raw, {"accounts": {}}, NOW, unavailable=tuple(unavailable), accounts=doc, overrides=[],
+                            host_policy_config={"allowed_accounts": list(accounts)}, read_local_state=False)
+    named = sorted(c["id"] for c in result["ranking"] if "explicit model constraint" not in c["excluded"])
+    if result.get("choice") in (None, "none"):
+        return None, named
+    top = next(c for c in result["ranking"] if c["id"] == result["choice"])
+    return [top["bundle"]["model"], top["bundle"].get("effort"), top["score"]], named
+
+
+pin_rows = []
+for pool_name, pool in PIN_POOLS.items():
+    for flt in FILTERS:
+        for target in ([None] if flt == "none" else [b["id"] for b in pool]):
+            bundles = filtered(pool, flt, target)
+            unavailable = [target] if flt == "unavailable" else []
+            for order in (0, 1):
+                ordered = bundles if order == 0 else list(reversed(bundles))
+                for pin in PIN_TEXTS[pool_name]:
+                    try:
+                        result, named = route_pool(ordered, pin, unavailable)
+                    except Exception as err:  # noqa: BLE001
+                        result, named = ["!" + type(err).__name__, None, None], []
+                    pin_rows.append([pool_name, flt, target, order, pin, result, named])
+
+from model_resolution import model_pin_problem  # noqa: E402
+pin_names = [[name, model_pin_problem(name) is not None] for name in PIN_NAMES]
 
 fixture = {
     "source": {"repo": "AgentCompass", "commit": args.commit, "file": "skills/agent-compass/scripts/allocator.py"},
@@ -345,7 +501,13 @@ fixture = {
     "bare_rows": bare_rows,
     "provider_tables": TABLES,
     "resolution": resolution,
+    "host_rows": host_rows,
+    "window_rows": window_rows,
+    "pin_pools": PIN_POOLS,
+    "pin_profile": PIN_PROFILE,
+    "pin_rows": pin_rows,
+    "pin_names": pin_names,
 }
 with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(fixture, fh, ensure_ascii=False, separators=(",", ":"))
-print(f"{len(rows)} of {seen} rows, {len(bare_rows)} bare-name rows -> {args.out}")
+print(f"{len(rows)} of {seen} rows, {len(bare_rows)} bare-name rows, {len(pin_rows)} pin rows, {len(pin_names)} pin names -> {args.out}")
