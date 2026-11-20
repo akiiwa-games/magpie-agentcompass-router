@@ -12,7 +12,7 @@ the winner and its score. Beside the grid: names read by `model_resolution.resol
 whose ids differ, a constructed table), Magpie list ids read through `expand_host_providers` (`host_rows`), row keys bound to
 quota windows as they are (`window_rows`), and named models over pools of several providers with a filter on one bundle, in both
 orders (`pin_rows`: the winner and the bundles `account_fleet.pin_matching_bundles` names), a chain's worker under each pin of
-those pools (`hold_rows`: whether the pin moves the resume, allocator.plan's `pin_moved`), accounts of one provider named by their
+those pools (`hold_rows`: whether the resume stays, the pin not moving it, allocator.plan's `pin_moved`, and it able to run), accounts of one provider named by their
 account id (`seat_rows`), and the malformed-name check on the round-5 review's fuzz corpus and on values that are not text
 (`pin_names`: whether a value is a pin at all, `task_intake.named_pin`, and `model_pin_problem`'s sentence; `pin_refusals`: what
 `plan` answers for each as `constraints.model` and as `constraints.bundle`). Without --sample the whole grid is
@@ -453,7 +453,9 @@ FUZZ_NAMES = [
     "ghost/opencode/deepseek-v4-flash", "ghost/a/b/c/deepseek-v4-pro-preview-latest:xhigh", "claude-sonnet-5-5-20261001-preview:max",
     "x" * 5000, "\u6a21\u578b/\u6d4b\u8bd5-v1", "it's", "say \"hi\"", "\U0001f600/model", "\x7f",
 ]
-NOT_TEXT = [0, False, True, 1.5, -3, [], {}]
+FUZZ_NAMES += ["﻿:medium", "gpt-6.1-sol:medium", "gpt-6.1-sol:﻿medium", "﻿gpt-6.1-sol:high"]
+NOT_TEXT = [0, False, True, 1.5, -3, [], {}, ["gpt-6.1-sol"], {"model": "gpt-6.1-sol"}, [1, True, None, "a'b", {"k": []}],
+            {"a": [1.5, False], "b": {"c": None}}, [["gpt-6.1-sol", "x	y"]]]
 FILTERS = ["none", "disabled", "discovery_unavailable", "unavailable", "other_effort"]
 PIN_PROFILE = SINGLE_MODEL_PROFILES[1]
 
@@ -527,7 +529,9 @@ def plan_pin(doc, constraints, unavailable=(), **extra):
 
 # A chain's worker on each bundle of a pin pool whose model is its own (a Magpie session keeps the model it sends, not the account:
 # two bundles of one model text are one route there), under each pin of that pool: whether the resume stays, i.e. the pin does not
-# move it (allocator.plan `pin_moved`: the resume is out on 'explicit model constraint' or 'explicit effort constraint'), or the refusal.
+# move it (allocator.plan `pin_moved`: the resume is out on 'explicit model constraint' or 'explicit effort constraint') and it can
+# run (nothing else excludes it: Magpie cannot ask the user to wait, so a resume that cannot run routes as a cold request does), or the
+# refusal. With no pin ("") only the move is compared: what keeps an unpinned hold is the continuity rules', not a pin's.
 HOLD_EXTRA = ["", "/gpt-6.1-sol", "vendorx/"]
 hold_rows = []
 for pool_name, pool in PIN_POOLS.items():
@@ -539,8 +543,8 @@ for pool_name, pool in PIN_POOLS.items():
             try:
                 result = plan_pin(doc, {"model": pin}, chain={"worker": {"bundle": held["id"]}, "coupling": "high"})
                 resume = next((c for c in result["ranking"] if c["id"] == held["id"]), None)
-                kept = not (resume is None or "explicit model constraint" in resume["excluded"]
-                            or "explicit effort constraint" in resume["excluded"])
+                moved = resume is None or "explicit model constraint" in resume["excluded"] or "explicit effort constraint" in resume["excluded"]
+                kept = (not moved and not resume["excluded"]) if pin else not moved
             except ValueError as err:
                 kept = str(err)
             hold_rows.append([pool_name, held["id"], pin, kept])

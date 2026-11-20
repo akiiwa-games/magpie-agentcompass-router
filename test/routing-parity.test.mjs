@@ -120,7 +120,7 @@ test("a malformed constraints.model or constraints.bundle is refused as allocato
   assert.deepEqual(different.slice(0, 5), []);
 });
 
-test("a held session stays held under a pin exactly when allocator.plan keeps the chain's worker (pin_moved), and a malformed pin holds nothing", () => {
+test("a held session stays held under a pin exactly when allocator.plan keeps the chain's worker (not pin_moved) and it can run, and a malformed pin holds nothing", () => {
   assert.ok(FIXTURE.hold_rows.length > 50);
   assert.ok(FIXTURE.hold_rows.some(([, , , kept]) => kept === true) && FIXTURE.hold_rows.some(([, , , kept]) => kept === false));
   const different = [];

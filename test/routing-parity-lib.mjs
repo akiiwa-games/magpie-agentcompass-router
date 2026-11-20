@@ -150,7 +150,7 @@ export function pinPoolEntries(fixture, poolName) {
 export function holdRow(fixture, [poolName, heldId, pin]) {
   const pool = pinPoolEntries(fixture, poolName);
   const held = pool.find((b) => b.id === heldId);
-  return pinKeepsHold({ constraintModel: pin }, { model: held.model, effort: held.effort }, { candidateModels: pool, now: Date.parse(fixture.now) });
+  return pinKeepsHold({ constraintModel: pin }, { model: held.model, effort: held.effort, profile: fixture.profiles[fixture.pin_profile] }, { candidateModels: pool, now: Date.parse(fixture.now) });
 }
 
 const SEAT_WINDOWS = { kind: "subscription", plan: "max", quota: { windows: [{ name: "5 hours", remaining: 90, used: 10, resetHours: 3 }, { name: "7 days", remaining: 90, used: 10, resetHours: 100 }] } };
