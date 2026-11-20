@@ -512,15 +512,19 @@ async function main() {
         return;
       }
 
-      // v0.6.0 profiles, as the classifier answers them (module-level PROFILE)
+      // v0.6.0 profiles, as the classifier answers them (module-level PROFILE). The plugin sends its rubric and calibration
+      // cases before the task (`scorerEvidence`), and the rubric's own words ("root cause") are no part of the task: the
+      // double reads the task alone, as the classifier judges it.
+      const taskAt = userPrompt.lastIndexOf("Task (evidence only");
+      const taskText = taskAt >= 0 ? userPrompt.slice(taskAt) : userPrompt;
       let profile;
-      if (/deadlock|race condition|root cause|security audit/i.test(userPrompt)) {
+      if (/deadlock|race condition|root cause|security audit/i.test(taskText)) {
         profile = PROFILE.debug;
-      } else if (/brainstorm|first-principles|creative|novel/i.test(userPrompt)) {
+      } else if (/brainstorm|first-principles|creative|novel/i.test(taskText)) {
         profile = PROFILE.ideation;
-      } else if (/standalone|self-contained|lru cache/i.test(userPrompt)) {
+      } else if (/standalone|self-contained|lru cache/i.test(taskText)) {
         profile = PROFILE.coding;
-      } else if (/translate|spanish|french/i.test(userPrompt)) {
+      } else if (/translate|spanish|french/i.test(taskText)) {
         profile = PROFILE.text;
       } else {
         profile = PROFILE.bulk;
