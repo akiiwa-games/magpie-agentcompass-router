@@ -808,11 +808,41 @@ async function main() {
     const { selectBestRoute } = await import(path.join(PLUGIN_DIR, "src", "allocator.js"));
     const POOL = ALL_MODELS.map((m) => `upstream/${m}`);
     const withoutProvider = (model) => String(model).replace(/^[^/]+\//, "");
+    // The pool is bare names, offered at every effort the data times; Magpie sends a model the level of its own nearest the
+    // one asked, a tie going up, and `ultra` as `max` (`internal/gateway/ir.go` fitEffort, `internal/catalog/catalog.go`
+    // NearestEffort, v0.1.4603), its own levels being those its `/v1/models` lists.
+    const listedLevels = new Map();
+    for (const m of (await (await fetch(`http://127.0.0.1:${gwPort}/v1/models`)).json()).data || []) {
+      const levels = m.reasoning_levels?.length ? m.reasoning_levels : m.supported_reasoning_levels || [];
+      listedLevels.set(m.id, levels);
+      listedLevels.set(withoutProvider(m.id), levels);
+    }
+    const EFFORT_RANK = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+    const sentEffort = (model, effort) => {
+      let want = effort;
+      let levels = listedLevels.get(model) || [];
+      if (want === "ultra") {
+        want = "max";
+        levels = levels.filter((l) => l !== "ultra");
+      }
+      const at = EFFORT_RANK.indexOf(want);
+      if (levels.length === 0 || at < 0 || levels.includes(want)) return want;
+      let best = want;
+      let dist = EFFORT_RANK.length;
+      for (const l of levels) {
+        const i = EFFORT_RANK.indexOf(l);
+        if (i < 0 || l === "none") continue;
+        const d = Math.abs(i - at);
+        if (d < dist || (d === dist && i > at)) [best, dist] = [l, d];
+      }
+      return best;
+    };
     const expectRoute = (profile, options = {}) => {
       const d = selectBestRoute(profile, { candidateModels: POOL, ...options });
       assert.equal(d.ok, true, `selectBestRoute must route ${profile.work_kind}: ${JSON.stringify(d.refusal ?? d.error ?? null)}`);
-      // as the route reaches the upstream: an `ultra` route is sent as `max` (the middleware's MAGPIE_SUFFIX_EFFORT, Magpie's own)
-      return `${withoutProvider(d.targetModel)}:${d.targetEffort === "ultra" ? "max" : d.targetEffort}`;
+      // as the route reaches the upstream
+      const model = withoutProvider(d.targetModel);
+      return `${model}:${sentEffort(model, d.targetEffort)}`;
     };
     const expectModel = (profile, options) => expectRoute(profile, options).split(":")[0];
     const expectEffort = (profile, options) => expectRoute(profile, options).split(":")[1];
