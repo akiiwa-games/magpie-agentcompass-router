@@ -33,10 +33,9 @@ hide_the_host() {
   # Docker Desktop's distribution mounts an overlay on /mnt itself, over the drive mounts made before it: those stay in
   # /proc/mounts, out of reach of their own paths, until the overlay is taken off (this namespace's mounts are private).
   while umount -l /mnt 2>/dev/null; do :; done
-  for d in /mnt/*/mnt/host/* /run/WSL /tmp/.X11-unix $(awk "$HOST_MOUNTS" /proc/mounts); do
+  for d in /mnt/* /mnt/host/* /run/WSL /tmp/.X11-unix $(awk "$HOST_MOUNTS" /proc/mounts); do
     [ -d "$d" ] && [ "$d" != /mnt/host ] || continue
-    # A path may carry several mounts stacked on it (Docker Desktop's distribution mounts each drive at /mnt/host/<d> twice):
-    # take them all off, not just the top one, or the host's files show again under the tmpfs once it is lifted.
+    # A path may carry several mounts stacked on it: take them all off, not just the top one, so none is left under the tmpfs.
     while umount -l "$d" 2>/dev/null; do :; done
     mount -t tmpfs none "$d"
   done
