@@ -39,7 +39,7 @@ import {
   sessionProfile,
   selectBestRoute,
 } from "./allocator.js";
-import { MAGPIE_HOST, canonicalModel, catalogTables, expandHostProviders, magpieOptions, modelPinProblem, pinGiven, providerNamesOf, pyStrip, servedModel, splitEffortSuffix } from "./catalog.js";
+import { MAGPIE_HOST, canonicalModel, catalogTables, expandHostProviders, magpieOptions, modelPinProblem, modelSpec, pinGiven, providerNamesOf, pyStrip, servedModel, splitEffortSuffix } from "./catalog.js";
 import { withoutUnconstrainingTag } from "./fleet.js";
 
 /** `canonicalModel` under a host's `options.catalog` (its models, aliases and `provider_names` table). */
@@ -433,6 +433,21 @@ function typedListing(target, effort, pins, candidateModels, catalog) {
   return { target: name, bundle: heldBundle([entry], name, effort, catalog, pins) };
 }
 
+/**
+ * The effort a route is sent at. A row that carries no effort of its own (a bare pool name: no `efforts`, no `:effort`) of a model
+ * whose vendor documents no reasoning control (the catalogue's cited `operating_point`) is routed by the engine at an effort the data
+ * times only because its one reading is copied to every effort; the model takes none, and Magpie passes an effort on to a model that
+ * lists no levels as asked (`catalog.NearestEffort` keeps `want` when the levels are none). Such a route is its one configuration
+ * (`ONE_CONFIGURATION`): the bare model with no effort, as a converter row listed with no levels is.
+ */
+function sentEffort(target, effort, bundle, catalog) {
+  if (!target || effort === ONE_CONFIGURATION) return effort;
+  const carriesEffort = Boolean(bundle && (bundle.effort_fixed || Array.isArray(bundle.offered_efforts)));
+  if (carriesEffort || splitEffortSuffix(target).effort) return effort;
+  const names = catalogTables(catalog);
+  return modelSpec(target, names.models, names.aliases, names.families, names.providerNames).operating_point ? ONE_CONFIGURATION : effort;
+}
+
 function routeClaimed(body, ctx, env, depth = 0) {
   const { options, store, now, candidateModels, hasExplicitCandidates, canRewriteModel, liveQuotas, judgeHold } = env;
   const facts = extractRequestFacts(body, ctx);
@@ -479,7 +494,7 @@ function routeClaimed(body, ctx, env, depth = 0) {
       const typed = typedListing(turn.target, turn.effort, pins, candidateModels, options.catalog);
       const target = typed ? typed.target : turn.target;
       const bundle = typed ? typed.bundle : pool ? heldBundle(pool, target, turn.effort, options.catalog, pins) : null;
-      const heldEffort = turn.effort;
+      const heldEffort = sentEffort(target, turn.effort, bundle, options.catalog);
       const heldAccounts = liveQuotas ? listQuotaAccounts(liveQuotas, now, options.catalog?.policy) : undefined;
       const heldWarnings = liveQuotas ? quotaAccountWarnings(liveQuotas, now, options.catalog?.policy) : [];
       const stepWarnings = turn.effort === keptEffort ? [] : [`${target}: effort ${keptEffort} is no longer offered; held at ${turn.effort}`];
@@ -624,6 +639,7 @@ function routeClaimed(body, ctx, env, depth = 0) {
     decision.targetModel = typed.target;
     decision.bundle = typed.bundle;
   }
+  finalEffort = sentEffort(decision.targetModel, finalEffort, decision.bundle, options.catalog);
   decision.targetEffort = finalEffort;
   decision.modelWithEffort = `${decision.targetModel}:${finalEffort}`;
 
@@ -966,7 +982,7 @@ export function onProvider(body, ctx = {}) {
         const typed = typedListing(routed.targetModel, routedEffort, pins, providerPool, options.catalog);
         const targetModel = typed ? typed.target : routed.targetModel;
         const bundle = typed ? typed.bundle : routed.bundle;
-        const targetEffort = routedEffort;
+        const targetEffort = sentEffort(targetModel, routedEffort, bundle, options.catalog);
         const updated = {
           ...prevDecision,
           ok: true,
