@@ -318,6 +318,27 @@ test("the per-request memos are keyed by their whole input: the pins and the con
   assert.notEqual(judge({ constraintModel: "openai/gpt-6-sol" }, held), judge({ constraintModel: "deepseek/deepseek-v4-flash" }, held), "a hold is judged per pin");
 });
 
+test("a held route with no pinned bundle is judged once in a request, however the session says it has none", () => {
+  let reads = 0;
+  const models = new Proxy(defaultScoredModels(), {
+    get(target, key, receiver) {
+      if (typeof key === "string") reads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const options = { catalog: { models, aliases: MODEL_ALIASES, providerNames: PROVIDER_NAMES } };
+  const judge = holdJudge(options, POOL, null, Date.now());
+  const pins = { constraintModel: "deepseek/deepseek-v4-flash" };
+  const route = { target: "deepseek/deepseek-v4-flash", effort: "high", profile: PROFILE };
+  const first = judge(pins, route);
+  assert.ok(reads > 0, "the first judgment ranks the pool");
+  for (const none of [{ pinnedBundle: null }, { pinnedBundle: "" }, { pinnedBundle: undefined }]) {
+    reads = 0;
+    assert.equal(judge(pins, { ...route, ...none }), first, "the same answer");
+    assert.equal(reads, 0, `${JSON.stringify(none)}: judged once, not ranked again`);
+  }
+});
+
 test("resolving with no models table answers as an empty table does, whatever was resolved with the shipped one before", () => {
   for (const resolve of [resolveModel, resolveListed]) {
     resolve("gpt-6-sol", MODELS);
