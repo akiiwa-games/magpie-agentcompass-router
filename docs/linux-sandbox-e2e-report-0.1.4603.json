@@ -1,16 +1,16 @@
 {
-  "timestamp": "2026-11-20T17:35:43.886Z",
+  "timestamp": "2026-11-20T18:19:49.895Z",
   "platform": "linux",
   "arch": "x64",
   "release": "6.18.40.1-microsoft-standard-WSL2",
   "sandboxRoot": "/run/magpie-sandbox",
   "magpieVersion": "magpie 0.1.4603",
   "magpieBinarySha256": "98dbbe4c32ed7e0de257274bb275b1b8bdcb9e6eb25aaf896d0293ba785eb183",
-  "pluginCommit": "b55a799",
+  "pluginCommit": "b63bdfc",
   "scenarios": {
     "scenario1_cli_lifecycle": {
       "pass": true,
-      "pluginListOutput": "/run/magpie-sandbox/agentcompass  on\n  gateway middleware  onRequest, onAccount, onProvider, onResponse · routings agentcompass/agentcompass, agentcompass/agentcompass-pure\n  agentcompass (AgentCompass, 1 models)  signed in\n2026/11/20 17:35:45 plugin: host starts with no proxy NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt NODE_USE_SYSTEM_CA=1",
+      "pluginListOutput": "/run/magpie-sandbox/agentcompass  on\n  gateway middleware  onRequest, onAccount, onProvider, onResponse · routings agentcompass/agentcompass, agentcompass/agentcompass-pure\n  agentcompass (AgentCompass, 1 models)  signed in\n2026/11/20 18:19:51 plugin: host starts with no proxy NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt NODE_USE_SYSTEM_CA=1",
       "magpieName": "AgentCompass",
       "hasSvgDataUriIcon": true
     },
@@ -30,9 +30,9 @@
       "carrierStripped": true,
       "scorerCalls": 0,
       "configuredScorerDelayMs": 1600,
-      "routedElapsedMs": 30,
-      "baselineElapsedMs": 5,
-      "overheadMs": 25,
+      "routedElapsedMs": 29,
+      "baselineElapsedMs": 7,
+      "overheadMs": 22,
       "noCandidateModelsStatus": 400
     },
     "scenario4_model_dna_differentiation": {
@@ -64,7 +64,7 @@
       "healthyClassifierModeB": "gemini-4-argon-high",
       "http500ModeB": "gpt-6-luna",
       "timeoutModeB": "gpt-6-luna",
-      "timeoutElapsedMs": 308,
+      "timeoutElapsedMs": 309,
       "noClassifierModeB": "gpt-6-luna",
       "modeAWithClassifierDown": "gpt-6.1-terra"
     },
@@ -86,8 +86,8 @@
       "otherSessionRouted": "gpt-6.1-terra:low",
       "toolLoopWithoutProfile": {
         "outcomes": {
-          "200 gpt-6-astra:high": 7,
-          "404 no upstream call": 13
+          "200 gpt-6-astra:high": 3,
+          "404 no upstream call": 17
         },
         "asserted": false
       },
@@ -282,7 +282,7 @@
         "upstreamCalls": 1,
         "route": "claude-opus-5-5:medium"
       },
-      "logLine": "2026/11/20 17:36:24 middleware /run/magpie-sandbox/agentcompass [warn]: agentcompass: 未路由：分类不可用 (no_task_profile)"
+      "logLine": "2026/11/20 18:20:34 middleware /run/magpie-sandbox/agentcompass [warn]: agentcompass: 未路由：分类不可用 (no_task_profile)"
     },
     "scenario13_real_upstream": {
       "pass": null,
@@ -301,8 +301,8 @@
       "test": "Scenario 3: Mode A latency/budget (`agentcompass/auto` with a profile -> middleware.js [moejs]; 1,600ms classifier configured but never called; no candidateModels or defaultModel -> 400)",
       "routedModel": "gpt-6-astra",
       "routedEffort": "high",
-      "routedElapsedMs": 30,
-      "overheadMs": 25,
+      "routedElapsedMs": 29,
+      "overheadMs": 22,
       "pass": true
     },
     {
@@ -325,7 +325,7 @@
       "healthyClassifierModeB": "gemini-4-argon-high",
       "http500ModeB": "gpt-6-luna",
       "timeoutModeB": "gpt-6-luna",
-      "timeoutElapsedMs": 308,
+      "timeoutElapsedMs": 309,
       "noClassifierModeB": "gpt-6-luna",
       "modeAWithClassifierDown": "gpt-6.1-terra"
     },
@@ -349,8 +349,8 @@
       "otherSessionRouted": "gpt-6.1-terra:low",
       "toolLoopWithoutProfile": {
         "outcomes": {
-          "200 gpt-6-astra:high": 7,
-          "404 no upstream call": 13
+          "200 gpt-6-astra:high": 3,
+          "404 no upstream call": 17
         },
         "asserted": false
       },
@@ -550,8 +550,8 @@
         "upstreamCalls": 1,
         "route": "claude-opus-5-5:medium"
       },
-      "logLine": "2026/11/20 17:36:24 middleware /run/magpie-sandbox/agentcompass [warn]: agentcompass: 未路由：分类不可用 (no_task_profile)"
+      "logLine": "2026/11/20 18:20:34 middleware /run/magpie-sandbox/agentcompass [warn]: agentcompass: 未路由：分类不可用 (no_task_profile)"
     }
   ],
-  "hostEffortReadyMs": 5
+  "hostEffortReadyMs": 6
 }
