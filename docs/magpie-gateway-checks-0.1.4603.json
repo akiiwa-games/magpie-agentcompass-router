@@ -2,7 +2,7 @@
   "magpieVersion": "0.1.4603",
   "magpieBinarySha256": "98dbbe4c32ed7e0de257274bb275b1b8bdcb9e6eb25aaf896d0293ba785eb183",
   "bun": "1.4.5 (bun-linux-x64-musl, the plugin host through MAGPIE_BUN)",
-  "pluginCommit": "58926c9",
+  "pluginCommit": "707993c",
   "date": "2026-11-21",
   "setup": [
     "The release binary magpie-cli-linux-amd64 in WSL2 (Docker Desktop's docker-desktop distribution), in a mount, PID and network namespace of its own: loopback only, the host's drives unmounted, a HOME of its own, MAGPIE_NO_ACCOUNTS=1. No sign-in, no key of the machine, no request beyond loopback (Magpie's own attempts at vendor hosts, models.dev and its partner list fail there, as its log shows).",
@@ -369,10 +369,7 @@
             "warnings": [
               "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
             ]
-          },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
-          ]
+          }
         },
         {
           "request": "4: automatic routing with google/gemini-3.1-flash-lite-preview listed",
@@ -825,10 +822,7 @@
             "warnings": [
               "invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
             ]
-          },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
-          ]
+          }
         },
         {
           "request": "5: /gpt-6.1-sol",
@@ -854,10 +848,7 @@
             "warnings": [
               "invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
             ]
-          },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
-          ]
+          }
         },
         {
           "request": "5: onProvider, request to mistral/mistral-large-4 pinning opencode-zen/mistral-large-4",
@@ -994,7 +985,7 @@
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "hookMs": 59.5
+            "hookMs": 55.5
           }
         },
         {
@@ -1024,12 +1015,15 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "hookMs": 46.6
+            "hookMs": 98.8
           }
         },
         {
@@ -1067,7 +1061,7 @@
             "sent": "opencode-zen/claude-opus-5-5",
             "served": "opencode-zen/claude-opus-5-5",
             "tooLong": false,
-            "hookMs": 113.6
+            "hookMs": 118
           }
         },
         {
@@ -1105,7 +1099,7 @@
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "hookMs": 126.7
+            "hookMs": 117.8
           }
         },
         {
@@ -1134,7 +1128,7 @@
             "sent": "anthropic/claude-opus-5-5",
             "served": null,
             "tooLong": false,
-            "hookMs": 2.9
+            "hookMs": 21.1
           }
         },
         {
@@ -1170,7 +1164,7 @@
             "sent": "openai/gpt-6-sol",
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 83.5
+            "hookMs": 81
           }
         },
         {
@@ -1203,7 +1197,7 @@
             "sent": "openai/gpt-6-sol",
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 6.4
+            "hookMs": 8.4
           }
         },
         {
@@ -1239,7 +1233,7 @@
             "sent": "openai/gpt-6-sol",
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 88.3
+            "hookMs": 83.2
           }
         },
         {
@@ -1358,7 +1352,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 59.8,
+            "hookMs": 55.9,
             "hookCalls": 3
           }
         },
@@ -1395,7 +1389,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 57.9,
+            "hookMs": 62.4,
             "hookCalls": 3
           }
         },
@@ -1432,7 +1426,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 71.6,
+            "hookMs": 65.5,
             "hookCalls": 3
           }
         },
@@ -1469,7 +1463,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 76.9,
+            "hookMs": 71.6,
             "hookCalls": 3
           }
         },
@@ -1506,7 +1500,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 86.4,
+            "hookMs": 81.7,
             "hookCalls": 3
           }
         },
@@ -1543,7 +1537,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 78.3,
+            "hookMs": 81.5,
             "hookCalls": 3
           }
         },
@@ -1580,7 +1574,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 80.9,
+            "hookMs": 78.4,
             "hookCalls": 3
           }
         },
@@ -1617,7 +1611,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 79.3,
+            "hookMs": 80.2,
             "hookCalls": 3
           }
         },
@@ -1651,7 +1645,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 62.8,
+            "hookMs": 55.1,
             "hookCalls": 3
           }
         },
@@ -1685,7 +1679,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 85.6,
+            "hookMs": 87.9,
             "hookCalls": 3
           }
         },
@@ -1719,7 +1713,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 34.1,
+            "hookMs": 34.4,
             "hookCalls": 3
           }
         },
@@ -1753,7 +1747,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 37.6,
+            "hookMs": 87.1,
             "hookCalls": 3
           }
         },
@@ -1787,7 +1781,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 89.6,
+            "hookMs": 34.8,
             "hookCalls": 3
           }
         },
@@ -1821,7 +1815,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 87.9,
+            "hookMs": 86.4,
             "hookCalls": 3
           }
         },
@@ -1855,7 +1849,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 91.4,
+            "hookMs": 88.4,
             "hookCalls": 3
           }
         },
@@ -1889,7 +1883,7 @@
             "sent": "openai/gpt-6-sol",
             "upstream": "openai/gpt-6-sol",
             "tooLong": false,
-            "hookMs": 90.4,
+            "hookMs": 91.2,
             "hookCalls": 3
           }
         }
@@ -1932,7 +1926,7 @@
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
             "rebuiltHoldLogged": false,
-            "hookMs": 67.3
+            "hookMs": 59.2
           }
         },
         {
@@ -1962,13 +1956,16 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 60.6
+            "rebuiltHoldLogged": true,
+            "hookMs": 104.2
           }
         },
         {
@@ -1998,13 +1995,16 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 48.5
+            "rebuiltHoldLogged": true,
+            "hookMs": 113.8
           }
         },
         {
@@ -2034,13 +2034,16 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 53.5
+            "rebuiltHoldLogged": true,
+            "hookMs": 118.9
           }
         },
         {
@@ -2070,13 +2073,16 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 46
+            "rebuiltHoldLogged": true,
+            "hookMs": 124.8
           }
         },
         {
@@ -2106,13 +2112,16 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 47.2
+            "rebuiltHoldLogged": true,
+            "hookMs": 123.9
           }
         },
         {
@@ -2151,7 +2160,7 @@
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 126.8
+            "hookMs": 123
           }
         },
         {
@@ -2181,16 +2190,13 @@
             "status": 200,
             "ep": "/v1/chat/completions → /v1/messages"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "sent": "anthropic/claude-opus-5-5",
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": true,
-            "hookMs": 127.2
+            "rebuiltHoldLogged": false,
+            "hookMs": 46.2
           }
         },
         {
@@ -2226,7 +2232,7 @@
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
             "rebuiltHoldLogged": false,
-            "hookMs": 56.5
+            "hookMs": 59.2
           }
         },
         {
@@ -2263,7 +2269,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 60.3
+            "hookMs": 59.6
           }
         },
         {
@@ -2300,45 +2306,11 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 68.7
+            "hookMs": 67.9
           }
         },
         {
           "request": "f: held session, anthropic/claude-opus-5-5 pinned on the first turn only, turn 4",
-          "sent": {
-            "model": "agentcompass/auto"
-          },
-          "status": 200,
-          "upstream": [
-            {
-              "preset": "openai",
-              "path": "/v1/chat/completions",
-              "model": "gpt-6-sol",
-              "effort": {
-                "reasoning_effort": "medium"
-              }
-            }
-          ],
-          "magpieRequestRow": {
-            "provider": "openai",
-            "model": "gpt-6-sol",
-            "req": "openai/gpt-6-sol",
-            "served": "gpt-6-sol",
-            "effort": "medium",
-            "status": 200,
-            "ep": "/v1/chat/completions"
-          },
-          "check": {
-            "status": 200,
-            "sent": "openai/gpt-6-sol",
-            "served": "openai/gpt-6-sol",
-            "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 6.3
-          }
-        },
-        {
-          "request": "f: held session, anthropic/claude-opus-5-5 pinned on the first turn only, turn 5",
           "sent": {
             "model": "agentcompass/auto"
           },
@@ -2371,7 +2343,41 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 83.1
+            "hookMs": 72
+          }
+        },
+        {
+          "request": "f: held session, anthropic/claude-opus-5-5 pinned on the first turn only, turn 5",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "sent": "openai/gpt-6-sol",
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": false,
+            "hookMs": 7.9
           }
         },
         {
@@ -2408,7 +2414,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 82.7
+            "hookMs": 80.2
           }
         },
         {
@@ -2436,13 +2442,16 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "sent": "openai/gpt-6-sol",
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": false,
-            "hookMs": 7.2
+            "rebuiltHoldLogged": true,
+            "hookMs": 78.3
           }
         },
         {
@@ -2479,7 +2488,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": true,
-            "hookMs": 87.4
+            "hookMs": 79.2
           }
         },
         {
@@ -2588,7 +2597,7 @@
             "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
             "rebuiltHoldLogged": 0,
-            "hookMs": 71
+            "hookMs": 63
           }
         },
         {
@@ -2599,32 +2608,30 @@
           "status": 200,
           "upstream": [
             {
-              "preset": "openai",
-              "path": "/v1/chat/completions",
-              "model": "gpt-6-sol",
+              "preset": "anthropic",
+              "path": "/v1/messages",
+              "model": "claude-opus-5-5",
               "effort": {
-                "reasoning_effort": "medium"
+                "output_config": "medium",
+                "thinking": "{\"display\":\"summarized\",\"type\":\"adaptive\"}"
               }
             }
           ],
           "magpieRequestRow": {
-            "provider": "openai",
-            "model": "gpt-6-sol",
-            "req": "openai/gpt-6-sol",
-            "served": "gpt-6-sol",
+            "provider": "anthropic",
+            "model": "claude-opus-5-5",
+            "req": "anthropic/claude-opus-5-5",
+            "served": "claude-opus-5-5",
             "effort": "medium",
             "status": 200,
-            "ep": "/v1/chat/completions"
+            "ep": "/v1/chat/completions → /v1/messages"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
-            "served": "openai/gpt-6-sol",
+            "served": "anthropic/claude-opus-5-5",
             "tooLong": false,
-            "rebuiltHoldLogged": 1,
-            "hookMs": 73
+            "rebuiltHoldLogged": 0,
+            "hookMs": 9.2
           }
         },
         {
@@ -2660,7 +2667,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 79.6
+            "hookMs": 67.4
           }
         },
         {
@@ -2688,12 +2695,15 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": 0,
-            "hookMs": 13
+            "rebuiltHoldLogged": 1,
+            "hookMs": 77.2
           }
         },
         {
@@ -2729,7 +2739,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 102.3
+            "hookMs": 80.4
           }
         },
         {
@@ -2757,15 +2767,12 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": 1,
-            "hookMs": 87
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.5
           }
         },
         {
@@ -2793,15 +2800,12 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": 1,
-            "hookMs": 99.9
+            "rebuiltHoldLogged": 0,
+            "hookMs": 8.1
           }
         },
         {
@@ -2837,7 +2841,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 92.9
+            "hookMs": 80.9
           }
         },
         {
@@ -2873,7 +2877,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 95.1
+            "hookMs": 76.6
           }
         },
         {
@@ -2909,7 +2913,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 102.9
+            "hookMs": 82.6
           }
         },
         {
@@ -2945,7 +2949,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 102.3
+            "hookMs": 78.7
           }
         },
         {
@@ -2981,7 +2985,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 87.8
+            "hookMs": 81.2
           }
         },
         {
@@ -3009,15 +3013,12 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": 1,
-            "hookMs": 87.2
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.3
           }
         },
         {
@@ -3053,7 +3054,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 88.1
+            "hookMs": 81.2
           }
         },
         {
@@ -3089,7 +3090,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 113.2
+            "hookMs": 80.8
           }
         },
         {
@@ -3125,7 +3126,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 97.9
+            "hookMs": 82.2
           }
         },
         {
@@ -3161,7 +3162,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 97.9
+            "hookMs": 80.3
           }
         },
         {
@@ -3197,7 +3198,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 91.1
+            "hookMs": 79
           }
         },
         {
@@ -3233,7 +3234,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 97.4
+            "hookMs": 83.1
           }
         },
         {
@@ -3269,7 +3270,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 94.8
+            "hookMs": 81.1
           }
         },
         {
@@ -3305,7 +3306,7 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 90.6
+            "hookMs": 76.8
           }
         },
         {
@@ -3341,7 +3342,1330 @@
             "served": "openai/gpt-6-sol",
             "tooLong": false,
             "rebuiltHoldLogged": 1,
-            "hookMs": 117.9
+            "hookMs": 79.3
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 23",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 79.9
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 24",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.5
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 1",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 1,
+            "hookMs": 99.2
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 2",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 1,
+            "hookMs": 141.2
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 3",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 0,
+            "hookMs": 85.4
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 4",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 1,
+            "hookMs": 157.9
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 5",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 0,
+            "hookMs": 85.5
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 6",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 0,
+            "hookMs": 83.7
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 7",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 1,
+            "hookMs": 173.2
+          }
+        },
+        {
+          "request": "g: typed pin left out, turn 8",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedNotUsedLogged": 1,
+            "hookMs": 173.4
+          }
+        }
+      ]
+    },
+    "h": {
+      "what": "a typed pin with control characters around it, its listing left out by its own when, on a pool of that row's two listings (typedLines: the lines of the request that say why the typed name was not used; linesStartingMidWarning: lines that begin inside that warning, as a raw newline would make; rawControlInTypedLine, escapedInLog), and onProvider's fallback to the provider's own model, reached through a Magpie group named in triggerModels whose member is on a provider modelsByProvider does not list, with a defaultModel that has no scores (the decision is blocked and left to the provider Magpie tries)",
+      "failed": null,
+      "requests": [
+        {
+          "request": "h: typed pin \"\\tdeepseek/deepseek-v4-flash\\n\", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "\tdeepseek/deepseek-v4-flash\n"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: \\u0009deepseek/deepseek-v4-flash\\u000a is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 0,
+            "rawControlInTypedLine": false,
+            "escapedInLog": true
+          }
+        },
+        {
+          "request": "h: typed pin \"deepseek/deepseek-v4-flash\\r\\n\", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash\r\n"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash\\u000d\\u000a is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 0,
+            "rawControlInTypedLine": false,
+            "escapedInLog": true
+          }
+        },
+        {
+          "request": "h: typed pin \"\\u001fdeepseek/deepseek-v4-flash \", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "\u001fdeepseek/deepseek-v4-flash "
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: \\u001fdeepseek/deepseek-v4-flash  is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 0,
+            "rawControlInTypedLine": false,
+            "escapedInLog": true
+          }
+        },
+        {
+          "request": "h: fallback, group/fallback-bare (member mistral/ministral-8b-2512) named in triggerModels, modelsByProvider lists openai only, defaultModel opencode-zen/iceman-free (no scores)",
+          "sent": {
+            "model": "group/fallback-bare"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "mistral",
+              "path": "/v1/chat/completions",
+              "model": "ministral-8b-2512",
+              "effort": {}
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "mistral",
+            "model": "ministral-8b-2512",
+            "req": "group/fallback-bare",
+            "served": "ministral-8b-2512",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: no candidate is available: opencode-zen/iceman-free@default: data error: no trusted data for the demanded category coding on opencode-zen/iceman-free (missing coding; fill with `agentcompass score set opencode-zen/iceman-free coding <level>` or in the tray Manual Scores panel) (out of automatic routing; name the model to dispatch it); opencode-zen/iceman-free@default: data error: no Time/Task for opencode-zen/iceman-free at its single configuration (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion) (out of automatic routing at this effort; name the model to dispatch it)"
+          ],
+          "check": {
+            "status": 200,
+            "sent": "group/fallback-bare",
+            "served": "mistral/ministral-8b-2512",
+            "upstreamEffort": {}
+          }
+        },
+        {
+          "request": "h: fallback, group/fallback-levels (member deepseek/deepseek-v4-pro) named in triggerModels, modelsByProvider lists openai only, defaultModel opencode-zen/iceman-free (no scores)",
+          "sent": {
+            "model": "group/fallback-levels"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-v4-pro",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-v4-pro",
+            "req": "group/fallback-levels",
+            "served": "deepseek-v4-pro",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: no candidate is available: opencode-zen/iceman-free@default: data error: no trusted data for the demanded category coding on opencode-zen/iceman-free (missing coding; fill with `agentcompass score set opencode-zen/iceman-free coding <level>` or in the tray Manual Scores panel) (out of automatic routing; name the model to dispatch it); opencode-zen/iceman-free@default: data error: no Time/Task for opencode-zen/iceman-free at its single configuration (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion) (out of automatic routing at this effort; name the model to dispatch it)"
+          ],
+          "check": {
+            "status": 200,
+            "sent": "group/fallback-levels",
+            "served": "deepseek/deepseek-v4-pro",
+            "upstreamEffort": {
+              "reasoning_effort": "high"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "runsBefore": {
+    "g": {
+      "pluginCommit": "1e19328",
+      "what": "run g on the port before fcb2280 (a held route judged once), for the time of the session pinned to a listing its own when leaves out",
+      "failed": null,
+      "requests": [
+        {
+          "request": "g: pinned on the first turn only, turn 1",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "anthropic/claude-opus-5-5"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "anthropic",
+              "path": "/v1/messages",
+              "model": "claude-opus-5-5",
+              "effort": {
+                "output_config": "medium",
+                "thinking": "{\"display\":\"summarized\",\"type\":\"adaptive\"}"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "anthropic",
+            "model": "claude-opus-5-5",
+            "req": "anthropic/claude-opus-5-5",
+            "served": "claude-opus-5-5",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions → /v1/messages"
+          },
+          "check": {
+            "status": 200,
+            "served": "anthropic/claude-opus-5-5",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 63.8
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 2",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 59.5
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 3",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 64.9
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 4",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 73.7
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 5",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 77.3
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 6",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 77.4
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 7",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.6
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 8",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 81.9
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 9",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 7.8
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 10",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.5
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 11",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 79.2
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 12",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 89.3
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 13",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 9
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 14",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 6.3
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 15",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 87.1
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 16",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 85.3
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 17",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 79.8
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 18",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 89.4
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 19",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 82.2
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 20",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 84.2
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 21",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 1,
+            "hookMs": 93.7
+          }
+        },
+        {
+          "request": "g: pinned on the first turn only, turn 22",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "served": "openai/gpt-6-sol",
+            "tooLong": false,
+            "rebuiltHoldLogged": 0,
+            "hookMs": 8.1
           }
         },
         {
@@ -3402,15 +4726,12 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "openai/gpt-6-sol",
             "tooLong": false,
-            "rebuiltHoldLogged": 1,
-            "hookMs": 109.9
+            "rebuiltHoldLogged": 0,
+            "hookMs": 8.5
           }
         },
         {
@@ -3446,7 +4767,7 @@
             "status": 200,
             "served": "deepseek/deepseek-flash",
             "typedNotUsedLogged": 1,
-            "hookMs": 115.3
+            "hookMs": 100.4
           }
         },
         {
@@ -3483,7 +4804,7 @@
             "status": 200,
             "served": "deepseek/deepseek-flash",
             "typedNotUsedLogged": 1,
-            "hookMs": 175.3
+            "hookMs": 185.4
           }
         },
         {
@@ -3520,7 +4841,7 @@
             "status": 200,
             "served": "deepseek/deepseek-flash",
             "typedNotUsedLogged": 1,
-            "hookMs": 174.7
+            "hookMs": 190.3
           }
         },
         {
@@ -3549,15 +4870,11 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "deepseek/deepseek-flash",
-            "typedNotUsedLogged": 1,
-            "hookMs": 176.7
+            "typedNotUsedLogged": 0,
+            "hookMs": 85.6
           }
         },
         {
@@ -3586,15 +4903,11 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
-          "magpieLog": [
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
-            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
-          ],
           "check": {
             "status": 200,
             "served": "deepseek/deepseek-flash",
-            "typedNotUsedLogged": 1,
-            "hookMs": 189.4
+            "typedNotUsedLogged": 0,
+            "hookMs": 82.3
           }
         },
         {
@@ -3623,11 +4936,15 @@
             "status": 200,
             "ep": "/v1/chat/completions"
           },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: held on a state rebuilt from the message history: this runtime did not serve the session's earlier turns, so it decided them again with this request's pins (an earlier turn's pin is not in the history); the route an earlier turn ran on is not known here"
+          ],
           "check": {
             "status": 200,
             "served": "deepseek/deepseek-flash",
-            "typedNotUsedLogged": 0,
-            "hookMs": 96
+            "typedNotUsedLogged": 1,
+            "hookMs": 210.4
           }
         },
         {
@@ -3664,7 +4981,7 @@
             "status": 200,
             "served": "deepseek/deepseek-flash",
             "typedNotUsedLogged": 1,
-            "hookMs": 186.8
+            "hookMs": 218
           }
         },
         {
@@ -3701,7 +5018,199 @@
             "status": 200,
             "served": "deepseek/deepseek-flash",
             "typedNotUsedLogged": 1,
-            "hookMs": 181.9
+            "hookMs": 201.4
+          }
+        }
+      ]
+    },
+    "h": {
+      "pluginCommit": "cd1d5a2",
+      "what": "run h on the port before b0e49e7 and c0c10bc (every line through logLine; the fallback sent by the one rule)",
+      "failed": null,
+      "requests": [
+        {
+          "request": "h: typed pin \"\\tdeepseek/deepseek-v4-flash\\n\", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "\tdeepseek/deepseek-v4-flash\n"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: \tdeepseek/deepseek-v4-flash",
+            "sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 1,
+            "rawControlInTypedLine": false,
+            "escapedInLog": false
+          }
+        },
+        {
+          "request": "h: typed pin \"deepseek/deepseek-v4-flash\\r\\n\", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash\r\n"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: deepseek/deepseek-v4-flash\r",
+            "sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 1,
+            "rawControlInTypedLine": false,
+            "escapedInLog": false
+          }
+        },
+        {
+          "request": "h: typed pin \"\\u001fdeepseek/deepseek-v4-flash \", that listing's when allows primary level up to 1 (the task has 2)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "\u001fdeepseek/deepseek-v4-flash "
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: \u001fdeepseek/deepseek-v4-flash  is sent as deepseek/deepseek-flash, another listing of the row it names: the listing typed, deepseek/deepseek-v4-flash, is not among the candidates this request may run"
+          ],
+          "check": {
+            "status": 200,
+            "served": "deepseek/deepseek-flash",
+            "typedLines": 1,
+            "linesStartingMidWarning": 0,
+            "rawControlInTypedLine": true,
+            "escapedInLog": false
+          }
+        },
+        {
+          "request": "h: fallback, group/fallback-bare (member mistral/ministral-8b-2512) named in triggerModels, modelsByProvider lists openai only, defaultModel opencode-zen/iceman-free (no scores)",
+          "sent": {
+            "model": "group/fallback-bare"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "mistral",
+              "path": "/v1/chat/completions",
+              "model": "ministral-8b-2512",
+              "effort": {}
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "mistral",
+            "model": "ministral-8b-2512",
+            "req": "group/fallback-bare",
+            "served": "ministral-8b-2512",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: no candidate is available: opencode-zen/iceman-free@default: data error: no trusted data for the demanded category coding on opencode-zen/iceman-free (missing coding; fill with `agentcompass score set opencode-zen/iceman-free coding <level>` or in the tray Manual Scores panel) (out of automatic routing; name the model to dispatch it); opencode-zen/iceman-free@default: data error: no Time/Task for opencode-zen/iceman-free at its single configuration (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion) (out of automatic routing at this effort; name the model to dispatch it)"
+          ],
+          "check": {
+            "status": 200,
+            "sent": "group/fallback-bare",
+            "served": "mistral/ministral-8b-2512",
+            "upstreamEffort": {}
+          }
+        },
+        {
+          "request": "h: fallback, group/fallback-levels (member deepseek/deepseek-v4-pro) named in triggerModels, modelsByProvider lists openai only, defaultModel opencode-zen/iceman-free (no scores)",
+          "sent": {
+            "model": "group/fallback-levels"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-v4-pro",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-v4-pro",
+            "req": "group/fallback-levels",
+            "served": "deepseek-v4-pro",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: no candidate is available: opencode-zen/iceman-free@default: data error: no trusted data for the demanded category coding on opencode-zen/iceman-free (missing coding; fill with `agentcompass score set opencode-zen/iceman-free coding <level>` or in the tray Manual Scores panel) (out of automatic routing; name the model to dispatch it); opencode-zen/iceman-free@default: data error: no Time/Task for opencode-zen/iceman-free at its single configuration (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion) (out of automatic routing at this effort; name the model to dispatch it)"
+          ],
+          "check": {
+            "status": 200,
+            "sent": "group/fallback-levels",
+            "served": "deepseek/deepseek-v4-pro",
+            "upstreamEffort": {
+              "reasoning_effort": "high"
+            }
           }
         }
       ]
