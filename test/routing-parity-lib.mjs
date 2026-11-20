@@ -1,7 +1,7 @@
 /**
  * Routes a row of the AgentCompass parity grid (fixtures/gen_routing_parity.py) with the JS port and names why it differs.
  */
-import { rankCandidates } from "../src/allocator.js";
+import { pinKeepsHold, rankCandidates, selectBestRoute } from "../src/allocator.js";
 import { DIRECT_SOURCES, FAMILIES, MODELS, MODEL_ALIASES, PROVIDER_NAMES, canonicalModel, healthKey, magpieOptions, providerNamesOf, resolveListed, resolveModel, rowKey } from "../src/catalog.js";
 import { applicableWindows } from "../src/quota-pools.js";
 import { resolveModelKey } from "../src/user-scores.js";
@@ -133,4 +133,54 @@ export function resolutionRow(table, shipped, name, endpoints) {
   const out = [r.key, r.source, r.provider, r.effort, r.bare];
   if (shipped) out.push(rowKey(name), canonicalModel(name, MODEL_ALIASES, MODELS, FAMILIES, endpoints), resolveModelKey(name, MODELS, MODEL_ALIASES));
   return out;
+}
+
+/** A pin pool's bundles as `routePinRow` writes them (`served`, `presets`), unfiltered and in the generator's order. */
+export function pinPoolEntries(fixture, poolName) {
+  return fixture.pin_pools[poolName].map((b) => {
+    const { _served, _presets, ...rest } = b;
+    return { ...rest, ...(_served ? { served: _served } : {}), ...(_presets ? { presets: _presets } : {}) };
+  });
+}
+
+/**
+ * Whether a session held on the bundle `heldId` of a pin pool stays held under `pin` (`pinKeepsHold`): the session keeps the model
+ * text it routed and that bundle's effort, as a Magpie session does.
+ */
+export function holdRow(fixture, [poolName, heldId, pin]) {
+  const pool = pinPoolEntries(fixture, poolName);
+  const held = pool.find((b) => b.id === heldId);
+  return pinKeepsHold({ constraintModel: pin }, { model: held.model, effort: held.effort }, { candidateModels: pool, now: Date.parse(fixture.now) });
+}
+
+const SEAT_WINDOWS = { kind: "subscription", plan: "max", quota: { windows: [{ name: "5 hours", remaining: 90, used: 10, resetHours: 3 }, { name: "7 days", remaining: 90, used: 10, resetHours: 100 }] } };
+
+/**
+ * A pin over Magpie seats of one provider (quota keys `<provider>/<seat>`) beside another provider's row, one bundle unavailable when
+ * `target` is set: `[[model, effort] | null, named ids]`. The seat bundles' ids are the generator's.
+ */
+export function seatRow(fixture, [target, pin]) {
+  const seats = fixture.seat_bundles.filter((b) => b.account !== "codex");
+  const quotas = Object.fromEntries(seats.map((b) => [`${b.provider}/${b.account}`, SEAT_WINDOWS]));
+  const models = [...new Set(fixture.seat_bundles.map((b) => b.model))];
+  const ranked = rankCandidates(fixture.profiles[fixture.pin_profile], {
+    candidateModels: models.map((model) => ({ model, efforts: ["high"], ...(model.startsWith("gpt") ? { provider: "codex" } : {}) })),
+    quotas,
+    now: Date.parse(fixture.now),
+    constraintModel: pin,
+    ...(target ? { unavailable: [target] } : {}),
+  });
+  const top = ranked.selected;
+  const named = ranked.allCandidates.filter((c) => !c.excluded.includes("explicit model constraint")).map((c) => c.id).sort();
+  return [top ? [top.model, top.effort ?? null] : null, named];
+}
+
+/** What `selectBestRoute` answers for `value` as `constraints.model` or `constraints.bundle`: the refusal of a malformed pin, else null. */
+export function refusalRow(fixture, [value, field]) {
+  const r = selectBestRoute(fixture.profiles[fixture.pin_profile], {
+    candidateModels: [{ model: "gpt-6.1-sol", provider: "codex", efforts: ["high"] }],
+    now: Date.parse(fixture.now),
+    [field === "model" ? "constraintModel" : "constraintBundle"]: value,
+  });
+  return r.error === "invalid_model_pin" ? r.refusal : null;
 }

@@ -11,7 +11,11 @@ no local state; `allocator.plan` is the reference. test/routing-parity.test.mjs 
 the winner and its score. Beside the grid: names read by `model_resolution.resolve_model` (multi-slash spellings, endpoints
 whose ids differ, a constructed table), Magpie list ids read through `expand_host_providers` (`host_rows`), row keys bound to
 quota windows as they are (`window_rows`), and named models over pools of several providers with a filter on one bundle, in both
-orders (`pin_rows`: the winner and the bundles `account_fleet.pin_matching_bundles` names). Without --sample the whole grid is
+orders (`pin_rows`: the winner and the bundles `account_fleet.pin_matching_bundles` names), a chain's worker under each pin of
+those pools (`hold_rows`: whether the pin moves the resume, allocator.plan's `pin_moved`), accounts of one provider named by their
+account id (`seat_rows`), and the malformed-name check on the round-5 review's fuzz corpus and on values that are not text
+(`pin_names`: whether a value is a pin at all, `task_intake.named_pin`, and `model_pin_problem`'s sentence; `pin_refusals`: what
+`plan` answers for each as `constraints.model` and as `constraints.bundle`). Without --sample the whole grid is
 written, for a local report; the committed fixture is a sample.
 Reads AgentCompass only through `git archive <commit>`, never a working tree.
 """
@@ -428,6 +432,28 @@ PIN_TEXTS = {
 PIN_NAMES = ["/gpt-6.1-sol", "openai/", "a//b", ":high", "openai/:high", "  ", "", None, 5, "auto:acct", "auto::codex:x", "auto:a/b:codex:x",
              "auto:a:codex:", "gpt-6.1-sol", "openai/gpt-6.1-sol:high", "google-vertex/openai/gpt-oss-120b-maas", "auto:a:codex:gpt-6.1-sol@high#2",
              "gpt-6.1-sol-high", "a:b", "a: /b"]
+# The adversarial corpus of the round-5 review (blanks Python strips and JavaScript's trim() does not, and the other way round,
+# empty segments, effort suffixes, auto ids, controls, long and non-ASCII names), then values a JSON request can carry that are not text.
+FUZZ_NAMES = [
+    "", " ", "   ", "\t", "\n", "\r", "\r\n", "\x0b", "\x0c",
+    "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u00a0", "\u200b", "\u2028", "\u2029", "\ufeff",
+    "gpt-6.1-sol", "  gpt-6.1-sol  ", "\x85gpt-6.1-sol", "gpt-6.1-sol\x85", "openai/\x85", "\x85/gpt-6.1-sol", "openai/\x1cgpt-6.1-sol",
+    "/", "//", "///", "/gpt-6.1-sol", "openai/", "openai//gpt-6.1-sol", "a/b//c", "a/ /b", " /a", "a/ ",
+    ":", "::", ":high", "gpt-6.1-sol:", "gpt-6.1-sol: ", "gpt-6.1-sol:high:low",
+    "gpt-6.1-sol:high\r", "gpt-6.1-sol:high\n", "gpt-6.1-sol:hi gh", "gpt-6.1-sol:123",
+    "gpt-6.1-sol:high_2", "gpt-6.1-sol:ultra", "gpt-6.1-sol:notaneffort",
+    "openai/:high", "/gpt-6.1-sol:high", "openai/gpt-6.1-sol:",
+    "auto:", "auto: ", "AUTO:", "Auto:foo", "auto:/bar", "auto:a:codex:gpt-6.1-sol@high#2",
+    "auto:a:codex:openai/gpt-6.1-sol@high", "auto:a:codex:/gpt-6.1-sol", "auto:a:codex:gpt-6.1-sol/",
+    "auto:a:codex:a//b", "auto:a :b", "auto:a\tb:c",
+    "gpt 6.1 sol", "openai/gpt 6.1", "gpt\t6.1", "gpt\x00sol", "gpt\x07sol",
+    "google-vertex/deepseek-ai/deepseek-v4.1-flash-maas", "google-vertex/deepseek-ai/deepseek-v4.1-flash-maas:high",
+    "google-vertex/deepseek-ai/deepseek-v4.1-flash-maas-high", "google-vertex/openai/gpt-oss-120b-maas:medium",
+    "opencode-zen/deepseek-v4-flash", "opencode-zen/deepseek-v4-flash:high", "opencode-zen/deepseek-v4-flash-high",
+    "ghost/opencode/deepseek-v4-flash", "ghost/a/b/c/deepseek-v4-pro-preview-latest:xhigh", "claude-sonnet-5-5-20261001-preview:max",
+    "x" * 5000, "\u6a21\u578b/\u6d4b\u8bd5-v1", "it's", "say \"hi\"", "\U0001f600/model", "\x7f",
+]
+NOT_TEXT = [0, False, True, 1.5, -3, [], {}]
 FILTERS = ["none", "disabled", "discovery_unavailable", "unavailable", "other_effort"]
 PIN_PROFILE = SINGLE_MODEL_PROFILES[1]
 
@@ -481,8 +507,77 @@ for pool_name, pool in PIN_POOLS.items():
                         result, named = ["!" + type(err).__name__, None, None], []
                     pin_rows.append([pool_name, flt, target, order, pin, result, named])
 
+
+
+def account_doc(bundles, key):
+    accounts = {}
+    for b in bundles:
+        spec = accounts.setdefault(b[key], {"family": None, "billing": "subscription", "verified": True, "unmetered": True,
+                                            "windows": {}, "capacity_usd": {}, "bundles": {}})
+        spec["bundles"][b["id"]] = {k: v for k, v in b.items() if k not in ("id", "account")}
+    return {**base, "accounts": accounts}
+
+
+def plan_pin(doc, constraints, unavailable=(), **extra):
+    task_raw = {"objective": "parity", "profile": PROFILES[PIN_PROFILE], "expected_hours": PROFILES[PIN_PROFILE]["expected_hours"],
+                "constraints": constraints, "disable_fast": True, **extra}
+    return allocator.plan(task_raw, {"accounts": {}}, NOW, unavailable=unavailable, accounts=doc, overrides=[],
+                          host_policy_config={"allowed_accounts": list(doc["accounts"])}, read_local_state=False)
+
+
+# A chain's worker on each bundle of a pin pool whose model is its own (a Magpie session keeps the model it sends, not the account:
+# two bundles of one model text are one route there), under each pin of that pool: whether the resume stays, i.e. the pin does not
+# move it (allocator.plan `pin_moved`: the resume is out on 'explicit model constraint' or 'explicit effort constraint'), or the refusal.
+HOLD_EXTRA = ["", "/gpt-6.1-sol", "vendorx/"]
+hold_rows = []
+for pool_name, pool in PIN_POOLS.items():
+    doc = account_doc(pool, "provider")
+    for held in pool:
+        if sum(1 for b in pool if b["model"].lower() == held["model"].lower() and b.get("effort") == held.get("effort")) != 1:
+            continue
+        for pin in [*PIN_TEXTS[pool_name], *HOLD_EXTRA]:
+            try:
+                result = plan_pin(doc, {"model": pin}, chain={"worker": {"bundle": held["id"]}, "coupling": "high"})
+                resume = next((c for c in result["ranking"] if c["id"] == held["id"]), None)
+                kept = not (resume is None or "explicit model constraint" in resume["excluded"]
+                            or "explicit effort constraint" in resume["excluded"])
+            except ValueError as err:
+                kept = str(err)
+            hold_rows.append([pool_name, held["id"], pin, kept])
+
+# Accounts of one provider (Magpie's seats `claude/work` and `claude/personal`, as AgentCompass accounts `work` and `personal` of the
+# provider `claude`) beside another provider's account: a prefix that is an account id names that account only, the provider names
+# every account of it (account_fleet._bundle_has_prefix). Both sides use the same bundle ids; one bundle at a time is unavailable.
+SEAT_BUNDLES = [
+    {"id": "claude-sonnet-5-5:high@claude/work", "account": "work", "provider": "claude", "model": "claude-sonnet-5-5", "effort": "high"},
+    {"id": "claude-sonnet-5-5:high@claude/personal", "account": "personal", "provider": "claude", "model": "claude-sonnet-5-5", "effort": "high"},
+    {"id": "gpt-6.1-sol:high", "account": "codex", "provider": "codex", "model": "gpt-6.1-sol", "effort": "high"},
+]
+SEAT_PINS = ["work/claude-sonnet-5-5", "Work/claude-sonnet-5-5:high", "personal/claude-sonnet-5-5", "claude/claude-sonnet-5-5",
+             "claude-sonnet-5-5", "vendorx/claude-sonnet-5-5", "work/gpt-6.1-sol", "codex/gpt-6.1-sol", "personal/gpt-6.1-sol:high"]
+seat_rows = []
+seat_doc = account_doc(SEAT_BUNDLES, "account")
+for target in [None, *[b["id"] for b in SEAT_BUNDLES]]:
+    for pin in SEAT_PINS:
+        result = plan_pin(seat_doc, {"model": pin}, unavailable=(target,) if target else ())
+        named = sorted(c["id"] for c in result["ranking"] if "explicit model constraint" not in c["excluded"])
+        top = None if result.get("choice") in (None, "none") else next(c for c in result["ranking"] if c["id"] == result["choice"])
+        seat_rows.append([target, pin, [top["bundle"]["model"], top["bundle"].get("effort")] if top else None, named])
+
 from model_resolution import model_pin_problem  # noqa: E402
-pin_names = [[name, model_pin_problem(name) is not None] for name in PIN_NAMES]
+NAMES = [*PIN_NAMES, *FUZZ_NAMES, *NOT_TEXT]
+# [value, a pin at all (task_intake.named_pin: absent is None or "" only), model_pin_problem's sentence or None]
+pin_names = [[name, name not in (None, ""), model_pin_problem(name)] for name in NAMES]
+refusal_doc = account_doc([{"id": "gpt-6.1-sol:high", "provider": "codex", "model": "gpt-6.1-sol", "effort": "high"}], "provider")
+pin_refusals = []
+for name in NAMES:
+    for field in ("model", "bundle"):
+        try:
+            plan_pin(refusal_doc, {field: name})
+            refusal = None
+        except ValueError as err:
+            refusal = str(err) if str(err).startswith("invalid_model_pin") else "!" + str(err)
+        pin_refusals.append([name, field, refusal])
 
 fixture = {
     "source": {"repo": "AgentCompass", "commit": args.commit, "file": "skills/agent-compass/scripts/allocator.py"},
@@ -507,7 +602,12 @@ fixture = {
     "pin_profile": PIN_PROFILE,
     "pin_rows": pin_rows,
     "pin_names": pin_names,
+    "pin_refusals": pin_refusals,
+    "hold_rows": hold_rows,
+    "seat_bundles": SEAT_BUNDLES,
+    "seat_rows": seat_rows,
 }
 with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(fixture, fh, ensure_ascii=False, separators=(",", ":"))
-print(f"{len(rows)} of {seen} rows, {len(bare_rows)} bare-name rows, {len(pin_rows)} pin rows, {len(pin_names)} pin names -> {args.out}")
+print(f"{len(rows)} of {seen} rows, {len(bare_rows)} bare-name rows, {len(pin_rows)} pin rows, {len(pin_names)} pin names, {len(pin_refusals)} pin refusals, "
+      f"{len(hold_rows)} hold rows, {len(seat_rows)} seat rows -> {args.out}")

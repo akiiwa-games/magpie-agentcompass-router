@@ -9,8 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SCORE_TOLERANCE, classifyBareRow, classifyRow, hostRow, resolutionRow, routePinRow, windowRow } from "./routing-parity-lib.mjs";
-import { modelPinProblem } from "../src/catalog.js";
+import { SCORE_TOLERANCE, classifyBareRow, classifyRow, holdRow, hostRow, refusalRow, resolutionRow, routePinRow, seatRow, windowRow } from "./routing-parity-lib.mjs";
+import { modelPinProblem, pinGiven } from "../src/catalog.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -99,7 +99,46 @@ test("a named model names the bundles allocator.plan names over a pool of severa
   assert.deepEqual(different.slice(0, 5), []);
 });
 
-test("a malformed name is refused where the caller hands it over, as model_resolution.model_pin_problem refuses it", () => {
-  assert.ok(FIXTURE.pin_names.some(([, bad]) => bad) && FIXTURE.pin_names.some(([, bad]) => !bad));
-  for (const [name, bad] of FIXTURE.pin_names) assert.equal(modelPinProblem(name) !== null, bad, JSON.stringify(name));
+test("a value is a pin, and a malformed one is refused with the sentence model_resolution.model_pin_problem writes (the fuzz corpus included)", () => {
+  assert.ok(FIXTURE.pin_names.length > 100);
+  assert.ok(FIXTURE.pin_names.some(([, , bad]) => bad) && FIXTURE.pin_names.some(([, , bad]) => !bad));
+  const different = [];
+  for (const [name, given, problem] of FIXTURE.pin_names) {
+    const js = [pinGiven(name), modelPinProblem(name)];
+    if (js[0] !== given || js[1] !== problem) different.push({ name, js, py: [given, problem] });
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+});
+
+test("a malformed constraints.model or constraints.bundle is refused as allocator.plan refuses it, before any routing", () => {
+  assert.ok(FIXTURE.pin_refusals.some(([, field, refusal]) => field === "bundle" && refusal));
+  const different = [];
+  for (const row of FIXTURE.pin_refusals) {
+    const js = refusalRow(FIXTURE, row);
+    if (js !== row[2]) different.push({ row: row.slice(0, 2), js, py: row[2] });
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+});
+
+test("a held session stays held under a pin exactly when allocator.plan keeps the chain's worker (pin_moved), and a malformed pin holds nothing", () => {
+  assert.ok(FIXTURE.hold_rows.length > 50);
+  assert.ok(FIXTURE.hold_rows.some(([, , , kept]) => kept === true) && FIXTURE.hold_rows.some(([, , , kept]) => kept === false));
+  const different = [];
+  for (const row of FIXTURE.hold_rows) {
+    const py = row[3];
+    const js = holdRow(FIXTURE, row);
+    if (typeof py === "string" ? js !== false || modelPinProblem(row[2]) === null : js !== py) different.push({ row: row.slice(0, 3), js, py });
+  }
+  assert.deepEqual(different.slice(0, 5), []);
+});
+
+test("an account id as the prefix names that account only, as account_fleet names it (Magpie's seat name), the provider every account of it", () => {
+  assert.ok(FIXTURE.seat_rows.length > 20);
+  const different = [];
+  for (const row of FIXTURE.seat_rows) {
+    const [py, pyNamed] = row.slice(2);
+    const [js, jsNamed] = seatRow(FIXTURE, row);
+    if (JSON.stringify([js, jsNamed]) !== JSON.stringify([py, pyNamed])) different.push({ row: row.slice(0, 2), js: [js, jsNamed], py: [py, pyNamed] });
+  }
+  assert.deepEqual(different.slice(0, 5), []);
 });
