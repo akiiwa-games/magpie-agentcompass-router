@@ -28,6 +28,7 @@ import {
   escapeControls,
   healthKey,
   nameFixesEffort,
+  providerNamesOf,
   resolveModel,
   safeName,
   splitEffortSuffix,
@@ -74,6 +75,7 @@ export function fleetFor(options = {}, nowMs = Date.now()) {
     models: catalog.models || null,
     aliases: catalog.aliases || MODEL_ALIASES,
     userScores: options.userScores || null,
+    providerNames: providerNamesOf(catalog),
   });
   return { ...built, policy, normalized };
 }
@@ -159,11 +161,11 @@ export function rankCandidates(profileInput, options = {}) {
   if (!given) return { task: null, selected: null, ranking: [], allCandidates: [] };
   const { fleet, usage, entries, policy, normalized } = fleetFor(options, nowMs);
   const pins = pinsOf(options, profileInput && profileInput.profile ? profileInput : null);
-  const pinnedKey = pins.model ? canonicalModel(splitPinModelAndEffort(String(pins.model).trim()).modelPart, fleet.aliases, fleet.models, fleet.families) : null;
+  const pinnedKey = pins.model ? canonicalModel(splitPinModelAndEffort(String(pins.model).trim()).modelPart, fleet.aliases, fleet.models, fleet.families, [], fleet.providerNames) : null;
   const list = Array.isArray(options.candidateModels) && options.candidateModels.length > 0 ? options.candidateModels : defaultPool(fleet, pinnedKey);
   let task;
   try {
-    task = normalizeTask(given.raw, { policy, routes: ROUTES, models: fleet.models, aliases: fleet.aliases });
+    task = normalizeTask(given.raw, { policy, routes: ROUTES, models: fleet.models, aliases: fleet.aliases, providerNames: fleet.providerNames });
   } catch (err) {
     if (!err.code) err.code = "invalid_caller_profile";
     throw err;
@@ -172,7 +174,7 @@ export function rankCandidates(profileInput, options = {}) {
   const taskOpts = profileInput && profileInput.profile ? profileInput : null;
   const unhealthy = new Set();
   for (const m of options.unhealthyModels || []) {
-    const key = healthKey(m, fleet.models, fleet.aliases, fleet.families);
+    const key = healthKey(m, fleet.models, fleet.aliases, fleet.families, fleet.providerNames);
     if (key) unhealthy.add(key);
     if (m) unhealthy.add(m);
   }
@@ -532,10 +534,10 @@ function excludedLine(candidate, why) {
 }
 
 /** Pool names routed on no row of their own: without this, a retired name just stops being picked. */
-function poolNameWarnings(options, models, aliases) {
+function poolNameWarnings(options, models, aliases, providerNames) {
   if (!Array.isArray(options.candidateModels)) return [];
   const names = options.candidateModels.map((entry) => (typeof entry === "string" ? entry : entry?.model)).filter(Boolean);
-  return [...new Set(names.map((name) => catalogNameWarning(name, models, aliases)).filter(Boolean))];
+  return [...new Set(names.map((name) => catalogNameWarning(name, models, aliases, undefined, providerNames)).filter(Boolean))];
 }
 
 const MAX_LOGGED_NAME_WARNINGS = 1024;
@@ -681,7 +683,7 @@ export function selectBestRoute(taskOrProfile, options = {}) {
   const warnings = [
     ...(top ? [] : blockedWarnings(result)),
     ...(top ? (top.notes || []).filter((n) => n.startsWith("data error:")) : []),
-    ...poolNameWarnings(options, catalog.models || MODELS, catalog.aliases || MODEL_ALIASES),
+    ...poolNameWarnings(options, catalog.models || MODELS, catalog.aliases || MODEL_ALIASES, providerNamesOf(catalog)),
     ...new Set((result.accounts || []).flatMap((a) => a.warnings)),
   ];
   const refusal = top ? null : refusalOf(result);

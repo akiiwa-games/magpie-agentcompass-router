@@ -11,7 +11,7 @@
  * Pure ES2022 module with zero external or Node-only dependencies (Bun and Magpie's `moejs`).
  */
 
-import { DIRECT_SOURCES, healthKey, modelLeaf, nameFixesEffort, resolveModel, rowKey, canonicalModel, splitEffortSuffix, pyRound } from "./catalog.js";
+import { DIRECT_SOURCES, healthKey, modelLeaf, nameFixesEffort, resolveListed, rowKey, canonicalModel, splitEffortSuffix, pyRound } from "./catalog.js";
 import {
   FIVE_AXES,
   IMAGE_INPUT_LEVEL,
@@ -67,10 +67,10 @@ const sumOf = (rows, fn) => rows.reduce((total, row) => total + fn(row), 0);
 
 // ---------------------------------------------------------------------------- the fleet's name resolution
 
-export const rowKeyOf = (model, fleet) => rowKey(model, fleet.models, fleet.aliases, fleet.families);
-export const canonicalOf = (model, fleet) => canonicalModel(model, fleet.aliases, fleet.models, fleet.families);
+export const rowKeyOf = (model, fleet) => rowKey(model, fleet.models, fleet.aliases, fleet.families, fleet.providerNames);
+export const canonicalOf = (model, fleet) => canonicalModel(model, fleet.aliases, fleet.models, fleet.families, [], fleet.providerNames);
 export const modelInfo = (fleet, model) => {
-  const resolved = resolveModel(String(model || ""), fleet.models, fleet.aliases, fleet.families);
+  const resolved = resolveListed(String(model || ""), fleet.models, fleet.aliases, fleet.families, fleet.providerNames);
   const value = DIRECT_SOURCES.includes(resolved.source) ? fleet.models[resolved.key] : null;
   return value && typeof value === "object" ? value : {};
 };
@@ -119,7 +119,7 @@ export function dispatchTable(provider, fleet) {
 export function lookupNames(model, fleet) {
   const raw = splitEffortSuffix(String(model || "")).name;
   const names = [raw, modelLeaf(model)];
-  const resolved = resolveModel(String(model || ""), fleet.models, fleet.aliases, fleet.families);
+  const resolved = resolveListed(String(model || ""), fleet.models, fleet.aliases, fleet.families, fleet.providerNames);
   if (DIRECT_SOURCES.includes(resolved.source)) names.unshift(resolved.key);
   return [...new Set(names.filter(Boolean))];
 }
@@ -275,7 +275,7 @@ export function evaluateBundle(bundle, task, ctx) {
   if (ctx.unavailable.has(bundle.id) || (bundle.source_id && ctx.unavailable.has(bundle.source_id))) exclude(MARKED_BY_PARENT);
   const cooling = coolingReason(bundle, ctx.launch_failures, now);
   if (cooling) exclude(cooling);
-  if (ctx.unhealthy.has(healthKey(bundle.model, fleet.models, fleet.aliases, fleet.families)) || ctx.unhealthy.has(bundle.model)) exclude(MARKED_UNHEALTHY);
+  if (ctx.unhealthy.has(healthKey(bundle.model, fleet.models, fleet.aliases, fleet.families, fleet.providerNames)) || ctx.unhealthy.has(bundle.model)) exclude(MARKED_UNHEALTHY);
   if (task.min_context_tokens && Number(info.context_window || 128000) * 0.95 < task.min_context_tokens) {
     exclude(`context window ${info.context_window || 128000} outgrown by ${task.min_context_tokens} tokens`);
   }

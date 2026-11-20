@@ -1141,6 +1141,27 @@ function familyRegex(pattern) {
   return regexes.get(pattern);
 }
 
+/** A `provider_names` table that declares nothing: the table of a host catalogue that brings its own models and no table. */
+export const NO_PROVIDER_NAMES = Object.freeze({ defaults: Object.freeze({}), rows: Object.freeze({}) });
+
+/**
+ * The `provider_names` table a host's `options.catalog` brings, decided here only: its own `providerNames`; none
+ * (`NO_PROVIDER_NAMES`) when it brings its own `models` without one, since the shipped table names rows such a catalogue need not
+ * have; else the shipped table. Every reading of a name under that catalogue (`canonicalModel`, `servedModel`, `rowKey`,
+ * `modelSpec`, `healthKey`, `catalogNameWarning`, `resolveModelKey`) reads what this returns.
+ */
+export function providerNamesOf(catalog) {
+  const given = catalog || {};
+  if (given.providerNames !== undefined && given.providerNames !== null) return given.providerNames;
+  return given.models ? NO_PROVIDER_NAMES : PROVIDER_NAMES;
+}
+
+/** The tables a name is read with under a host's `options.catalog`: its models and aliases, the families, `providerNamesOf`. */
+export function catalogTables(catalog) {
+  const given = catalog || {};
+  return { models: given.models || MODELS, aliases: given.aliases || MODEL_ALIASES, families: FAMILIES, providerNames: providerNamesOf(given) };
+}
+
 /** The `provider_names` table a resolution reads; a table without `defaults` and `rows` is refused, never read as declaring none. */
 function providerNameTable(table) {
   if (!isRow(table) || !isRow(table.defaults) || !isRow(table.rows)) {
@@ -1308,6 +1329,23 @@ export function resolveModel(rawModel, models = MODELS, aliases = MODEL_ALIASES,
   return found(null, "unknown");
 }
 
+/**
+ * How this host reads a name with no endpoint given (Magpie's list id `<preset>/<model>`, a Cindy row `<provider>/<model>`): when the
+ * model part itself holds a `/` (`google-vertex/deepseek-ai/deepseek-v4.1-flash-maas`), the first segment is the serving provider
+ * and the rest is the name as that provider serves it, read by `resolveModel` with that endpoint, as a `modelsByProvider` list of
+ * that preset reads the same name. A name with one `/` or none is read by `resolveModel` as given: its prefix is already the
+ * serving provider (`servingProviders`), and the full id is what keeps a repository id (`deepseek-ai/DeepSeek-V4-Pro`) its own row.
+ */
+export function resolveListed(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES, providers = []) {
+  const text = String(rawModel ?? "").trim();
+  const { name } = splitEffortSuffix(text);
+  if ((providers || []).filter(Boolean).length === 0 && name.split("/").length > 2) {
+    const at = text.indexOf("/");
+    return resolveModel(text.slice(at + 1), models, aliases, families, providerNames, [text.slice(0, at)]);
+  }
+  return resolveModel(text, models, aliases, families, providerNames, providers);
+}
+
 /** `<provider>/<leaf>`, lowercase: a name with no row on its serving provider is that provider's own, never the same name elsewhere. */
 function providerOwn(resolved, rawModel) {
   return `${resolved.provider}/${modelLeaf(rawModel)}`.toLowerCase();
@@ -1320,12 +1358,12 @@ function providerOwn(resolved, rawModel) {
  * serving provider declares, `<provider>/<leaf>`. `<provider>/<leaf>` for a name with no row on its serving provider
  * (`PROVIDER_NAME_STATUSES`); the name as given for a family guess or an unknown name, which is its own model.
  */
-export function canonicalModel(rawModel, aliases = MODEL_ALIASES, models = MODELS, families = FAMILIES, providers = []) {
+export function canonicalModel(rawModel, aliases = MODEL_ALIASES, models = MODELS, families = FAMILIES, providers = [], providerNames = PROVIDER_NAMES) {
   if (!rawModel || typeof rawModel !== "string") return "";
-  const resolved = resolveModel(rawModel, models, aliases, families, PROVIDER_NAMES, providers);
+  const resolved = resolveListed(rawModel, models, aliases, families, providerNames, providers);
   if (PROVIDER_NAME_STATUSES.includes(resolved.source)) return providerOwn(resolved, rawModel);
   if (!DIRECT_SOURCES.includes(resolved.source) || !resolved.key) return rawModel;
-  if (resolveModel(resolved.key, models, aliases, families).key === resolved.key) return resolved.key;
+  if (resolveModel(resolved.key, models, aliases, families, providerNames).key === resolved.key) return resolved.key;
   return resolved.source === "provider" ? providerOwn(resolved, rawModel) : splitEffortSuffix(rawModel).name;
 }
 
@@ -1335,12 +1373,12 @@ export function canonicalModel(rawModel, aliases = MODEL_ALIASES, models = MODEL
  * known; then `canonicalModel` of the name on that preset (`<preset>/<leaf>` for a name with no row there), which reads the same
  * declaration again wherever it is resolved. The effort the name asked for is kept.
  */
-export function servedModel(rawModel, endpoints, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES) {
-  const served = resolveModel(rawModel, models, aliases, families, PROVIDER_NAMES, endpoints);
-  const plain = resolveModel(rawModel, models, aliases, families);
+export function servedModel(rawModel, endpoints, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES) {
+  const served = resolveModel(rawModel, models, aliases, families, providerNames, endpoints);
+  const plain = resolveListed(rawModel, models, aliases, families, providerNames);
   if (served.key !== null ? served.key === plain.key : served.source === plain.source) return rawModel;
   if (served.source !== "provider" && !PROVIDER_NAME_STATUSES.includes(served.source)) return rawModel;
-  const own = canonicalModel(rawModel, aliases, models, families, endpoints);
+  const own = canonicalModel(rawModel, aliases, models, families, endpoints, providerNames);
   if (own === rawModel) return rawModel;
   const { effort } = splitEffortSuffix(rawModel);
   return effort ? `${own}:${effort}` : own;
@@ -1356,15 +1394,15 @@ export function modelLeaf(rawModel) {
  * an unknown name. A family guess folds to its target only for its estimated score; two rows are one model only when this
  * says so (`account_fleet.row_key`).
  */
-export function rowKey(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES) {
-  const resolved = resolveModel(rawModel, models, aliases, families);
+export function rowKey(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES) {
+  const resolved = resolveListed(rawModel, models, aliases, families, providerNames);
   if (PROVIDER_NAME_STATUSES.includes(resolved.source)) return providerOwn(resolved, rawModel);
   return DIRECT_SOURCES.includes(resolved.source) ? resolved.key : modelLeaf(rawModel).toLowerCase();
 }
 
 /** The model's row for a name that is one (`exact`, `alias`); `{}` for a family guess or an unknown name: no scores, no price. */
-export function modelSpec(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES) {
-  const resolved = resolveModel(rawModel, models, aliases, families);
+export function modelSpec(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES) {
+  const resolved = resolveListed(rawModel, models, aliases, families, providerNames);
   const row = DIRECT_SOURCES.includes(resolved.source) ? models[resolved.key] : null;
   return isRow(row) ? row : {};
 }
@@ -1373,9 +1411,9 @@ export function modelSpec(rawModel, models = MODELS, aliases = MODEL_ALIASES, fa
  * What a failure counts against. An `exact` or `alias` name is its row. A `family` or `unknown` name is only itself: a family
  * name is a different model from the row its pattern points at, so a preview that fails says nothing about that flagship.
  */
-export function healthKey(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES) {
+export function healthKey(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES) {
   if (!rawModel || typeof rawModel !== "string") return "";
-  const resolved = resolveModel(rawModel, models, aliases, families);
+  const resolved = resolveListed(rawModel, models, aliases, families, providerNames);
   if (DIRECT_SOURCES.includes(resolved.source)) return resolved.key;
   if (PROVIDER_NAME_STATUSES.includes(resolved.source)) return providerOwn(resolved, rawModel);
   return modelLeaf(rawModel).toLowerCase();
@@ -1411,8 +1449,8 @@ export function safeName(name) {
 export const CATALOG_NAME_WARNING = "candidate name ";
 
 /** Why a pool name is not routed on a row of its own, or `null` when it has one. */
-export function catalogNameWarning(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES) {
-  const { key, source, provider } = resolveModel(rawModel, models, aliases, families);
+export function catalogNameWarning(rawModel, models = MODELS, aliases = MODEL_ALIASES, families = FAMILIES, providerNames = PROVIDER_NAMES) {
+  const { key, source, provider } = resolveListed(rawModel, models, aliases, families, providerNames);
   if (DIRECT_SOURCES.includes(source)) return null;
   const { name } = splitEffortSuffix(rawModel);
   if (PROVIDER_NAME_STATUSES.includes(source)) {

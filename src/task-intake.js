@@ -5,7 +5,7 @@
  * Pure ES2022 module with zero external or Node-only dependencies (Bun and Magpie's `moejs`).
  */
 
-import { DIFFICULTY_ORDER, DIRECT_SOURCES, ROUTES, SCORING_POLICY, resolveModel, splitEffortSuffix } from "./catalog.js";
+import { DIFFICULTY_ORDER, DIRECT_SOURCES, FAMILIES, PROVIDER_NAMES, ROUTES, SCORING_POLICY, resolveListed, splitEffortSuffix } from "./catalog.js";
 import { WORK_KINDS, validateProfile } from "./profiler-core.js";
 
 export const COUPLINGS = ["low", "medium", "high"]; // chain.coupling; high is a related task that continues its worker
@@ -97,18 +97,18 @@ export function resolveModalityNeeds(needs, profile, implies) {
  * own field, else from the name (`model:effort`). A name only a family guess could place stays itself: naming gemini-2.5-pro
  * never launches the flagship the family folds to.
  */
-export function namedPin(constraints, task, models, aliases) {
+export function namedPin(constraints, task, models, aliases, providerNames = PROVIDER_NAMES) {
   let effort = constraints.effort || task.pinned_effort;
   effort = typeof effort === "string" && effort.trim() ? effort.trim().toLowerCase() : null;
   const raw = constraints.model || task.pinned_model;
   if (!raw) return [constraints.bundle || null, effort];
-  const resolved = resolveModel(String(raw), models, aliases);
+  const resolved = resolveListed(String(raw), models, aliases, FAMILIES, providerNames);
   const name = DIRECT_SOURCES.includes(resolved.source) ? resolved.key : splitEffortSuffix(String(raw)).name;
   return [name, effort || resolved.effort || null];
 }
 
 /** The task the allocator works on, from the caller's wrapper (`{ profile, constraints, chain, ... }`). */
-export function normalizeTask(raw, { policy = SCORING_POLICY, routes = ROUTES, models, aliases } = {}) {
+export function normalizeTask(raw, { policy = SCORING_POLICY, routes = ROUTES, models, aliases, providerNames = PROVIDER_NAMES } = {}) {
   const task = { ...(raw || {}) };
   let profile = task.profile !== undefined && task.profile !== null ? validateCallerProfile(task.profile) : null;
   const needs = task.needs && typeof task.needs === "object" && !Array.isArray(task.needs) ? { ...task.needs } : {};
@@ -145,7 +145,7 @@ export function normalizeTask(raw, { policy = SCORING_POLICY, routes = ROUTES, m
   }
   const hours = Number(task.expected_hours || profile.expected_hours);
   const constraints = task.constraints && typeof task.constraints === "object" ? task.constraints : {};
-  const [constraintModel, constraintEffort] = namedPin(constraints, task, models, aliases);
+  const [constraintModel, constraintEffort] = namedPin(constraints, task, models, aliases, providerNames);
   const implies = (routes[kind] || {}).implies || {};
   Object.assign(needs, resolveModalityNeeds(needs, profile, implies));
   const worker = chain.worker && typeof chain.worker === "object" ? { ...chain.worker } : null;

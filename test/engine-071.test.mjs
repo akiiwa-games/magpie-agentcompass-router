@@ -13,13 +13,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { rankCandidates } from "../src/allocator.js";
+import { rankCandidates, selectBestRoute } from "../src/allocator.js";
 import { readingEffort, scoredModels } from "../src/axis-scores.js";
-import { FAMILIES, MODELS, MODEL_ALIASES, PROVIDER_NAMES, canonicalModel, catalogNameWarning, healthKey, modelLeaf, resolveModel, rowKey, servedModel } from "../src/catalog.js";
+import { FAMILIES, MODELS, MODEL_ALIASES, NO_PROVIDER_NAMES, PROVIDER_NAMES, canonicalModel, catalogNameWarning, healthKey, modelLeaf, providerNamesOf, resolveListed, resolveModel, rowKey, servedModel } from "../src/catalog.js";
 import { durationAt } from "../src/quota-economy.js";
 import { FIVE_AXIS_EFFORT_READINGS, FIVE_AXIS_EFFORT_STEPS, FIVE_AXIS_MODELS } from "../src/reference-data.js";
 import { V0_7_0, v070Row } from "../src/released-names.js";
-import { EFFORTS, SCHEMA_VERSION, anchorEffort, boundAlongEffort, resolveModelKey, risesWithEffort, scoreLayer, upgradeScores } from "../src/user-scores.js";
+import { EDGES, EFFORTS, SCHEMA_VERSION, anchorEffort, boundAlongEffort, resolveModelKey, risesWithEffort, scoreLayer, upgradeScores } from "../src/user-scores.js";
 import { ONE_CONFIGURATION, candidatesFromModels, levelsOf } from "../scripts/candidates-from-models.mjs";
 import { onProvider as middlewareOnProvider, onRequest as middlewareOnRequest } from "../src/middleware.js";
 import { EFFORT_TO_JEV_SCORE, JEV_EFFORT_LEVELS, buildEffortAnswer } from "../src/index.js";
@@ -73,17 +73,29 @@ test("every shipped facet, after the maintainer scores, is ordered along effort 
 });
 
 test("a manual score fills every effort the panel steps to from High, and the edges from their anchors", () => {
-  const [model] = Object.entries(FIVE_AXIS_MODELS).find(([, r]) => r.categories.coding && r.categories.coding.facets);
+  // A facet with no curve of its own (no measured or estimated effort), so every effort but High comes from the panel's steps
+  // (`effort_steps`: High to each effort, then each edge from its anchor), which a row that already holds all eight would hide.
+  const [model] = Object.entries(FIVE_AXIS_MODELS).find(([, r]) => r.categories.coding && !(r.categories.coding.facets || {}).execution);
+  assert.ok(model, "the shipped data has a coding row with no execution facet");
   const scored = scoredModels({ userScores: { schema_version: 4, scores: { [model]: { "coding.execution": { level: 2.4, as_of: "2026-11-19" } } } } })[model];
   const cell = scored.five_axis.categories.coding.facets.execution;
+  const by = cell.by_effort;
   const steps = FIVE_AXIS_EFFORT_STEPS["coding.execution"];
-  const reachable = new Set(["high", ...Object.keys(steps.high), ...Object.keys(FIVE_AXIS_MODELS[model].categories.coding.facets.execution.by_effort)]);
-  if (reachable.has("low") && steps.low && steps.low.minimal) reachable.add("minimal");
-  if (reachable.has("max") && steps.max && steps.max.ultra) reachable.add("ultra");
-  if (steps.lowest_reasoning && steps.lowest_reasoning.none) reachable.add("none");
-  for (const e of reachable) assert.ok(typeof cell.by_effort[e] === "number", `${model} coding.execution at ${e}`);
-  assert.ok(ordered(cell.by_effort, true));
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-4, `${model} coding.execution ${what}: ${a} vs ${b}`);
   assert.equal(cell.status, "user");
+  assert.deepEqual(cell.measured_efforts, []);
+  near(by.high, cell.manual.z, "high is the score");
+  const fromHigh = Object.entries(steps.high).filter(([, st]) => st && st.step !== null && st.step !== undefined);
+  assert.ok(fromHigh.length > 0);
+  for (const [e, st] of fromHigh) near(by[e], by.high + st.step, `${e} from high`);
+  // each edge: its anchor (the effort its `EDGES` entry steps from; `lowest_reasoning`, the lowest other effort) plus that step
+  for (const [edge, [key]] of Object.entries(EDGES)) {
+    const anchor = key === "lowest_reasoning" ? EFFORTS.find((e) => e !== edge && e in by) : key;
+    const st = (steps[key] || {})[edge];
+    assert.ok(st && anchor, `${edge}: a step and an anchor`);
+    near(by[edge], by[anchor] + st.step, `${edge} from ${anchor}`);
+  }
+  assert.ok(ordered(by, true));
 });
 
 test("a maintainer score on a row declared as another row at an operating point never reads below that point", () => {
@@ -349,7 +361,6 @@ test("a modelsByProvider name is read on its preset: a name the preset declares 
   const options = {
     candidateModels: [{ model: pair, efforts: ["high"] }],
     modelsByProvider: { [provider]: [{ model: name, efforts: ["high"] }] },
-    routePerProvider: true,
     constraintModel: pair,
   };
   const body = { model: "agentcompass/auto", profile: PROFILE, messages: [{ role: "user", content: "edit one function" }] };
@@ -358,6 +369,81 @@ test("a modelsByProvider name is read on its preset: a name the preset declares 
   middlewareOnProvider(body, { ...ctx, provider: { id: provider, model: name } });
   assert.equal(ctx.state.route.targetModel, pair, "routed as the pair");
   assert.equal(body.model, `${name}:high`, "sent to the preset as listed");
+});
+
+test("onProvider sends the listed name whenever the route has one: a declaration onto another scored row, a tagged entry, no per-provider route", () => {
+  // A preset that lists a name its own declaration makes a scored row (constructed: no shipped declaration does this), under
+  // the host catalogue's own provider_names table. The route onRequest chose stands on the preset, so onProvider routes nothing
+  // again, and the body still goes as the preset lists the model; the entry's `:auto` tag is left out of the match on both sides.
+  const row = "gpt-6.1-sol";
+  assert.equal(resolveModel(row).key, row);
+  const listed = "acme-house-model";
+  assert.equal(resolveModel(listed).source, "unknown");
+  const providerNames = { defaults: PROVIDER_NAMES.defaults, rows: { ...PROVIDER_NAMES.rows, acme: { [listed]: { model: row } } } };
+  assert.equal(servedModel(listed, ["acme"], MODELS, MODEL_ALIASES, FAMILIES, providerNames), row);
+  for (const entry of [listed, `${listed}:auto`, `${listed}:default`, { model: listed, efforts: ["high"] }]) {
+    const options = { candidateModels: [{ model: row, efforts: ["high"] }], modelsByProvider: { acme: [entry] }, constraintModel: row, catalog: { providerNames } };
+    const body = { model: "agentcompass/auto", profile: PROFILE, messages: [{ role: "user", content: "edit one function" }] };
+    const ctx = { protocol: "chat", state: {}, options };
+    middlewareOnRequest(body, ctx);
+    assert.equal(body.model, `${row}:high`, "onRequest routes the row");
+    const before = ctx.state.route;
+    const returned = middlewareOnProvider(body, { ...ctx, provider: { id: "acme" } });
+    assert.equal(ctx.state.route, before, "no per-provider route");
+    assert.equal(body.model, `${listed}:high`, JSON.stringify(entry));
+    assert.equal(returned, body);
+  }
+  // on a preset that does not list a name for the row, the body is left as routed
+  const options = { candidateModels: [{ model: row, efforts: ["high"] }], modelsByProvider: { other: [row] }, constraintModel: row, catalog: { providerNames } };
+  const body = { model: "agentcompass/auto", profile: PROFILE, messages: [{ role: "user", content: "edit one function" }] };
+  const ctx = { protocol: "chat", state: {}, options };
+  middlewareOnRequest(body, ctx);
+  middlewareOnProvider(body, { ...ctx, provider: { id: "other" } });
+  assert.equal(body.model, `${row}:high`);
+});
+
+test("a list id whose model part holds a `/` is read on its preset: candidateModels and modelsByProvider read the same row", () => {
+  // Magpie's list id is `<preset>/<model>`; the model may be a publisher's id (`google-vertex/openai/gpt-oss-120b-maas`).
+  const published = Object.keys(MODEL_ALIASES).filter((name) => name.includes("/") && !name.startsWith("/"));
+  assert.ok(published.length > 0);
+  for (const name of published) {
+    for (const preset of ["google-vertex", "acme"]) {
+      const listId = `${preset}/${name}`;
+      assert.deepEqual(resolveListed(listId), resolveModel(name, MODELS, MODEL_ALIASES, FAMILIES, PROVIDER_NAMES, [preset]), listId);
+      assert.equal(rowKey(listId), rowKey(servedModel(name, [preset])), listId);
+      assert.equal(catalogNameWarning(listId) === null, catalogNameWarning(servedModel(name, [preset])) === null, listId);
+    }
+  }
+  // one `/` or none: read as given, so a repository id keeps its own row
+  for (const name of ["deepseek-ai/DeepSeek-V4-Pro", "deepseek/deepseek-v4-pro", "gpt-6.1-sol", ...published]) {
+    assert.deepEqual(resolveListed(name), resolveModel(name), name);
+  }
+});
+
+test("a host catalogue brings its own provider_names table; with its own models and none, no shipped declaration is read", () => {
+  assert.equal(providerNamesOf(undefined), PROVIDER_NAMES);
+  assert.equal(providerNamesOf({ aliases: {} }), PROVIDER_NAMES);
+  assert.equal(providerNamesOf({ models: { m: {} } }), NO_PROVIDER_NAMES);
+  const own = { defaults: {}, rows: { acme: { "custom-m": { model: null, status: "retired" } } } };
+  assert.equal(providerNamesOf({ models: { m: {} }, providerNames: own }), own);
+  const models = { "custom-m": { display_name: "Custom M" } };
+  // a shipped declaration names rows this catalogue does not have: a score keyed by it lands on no row and is ignored
+  const [moved] = Object.keys(PROVIDER_NAMES.defaults);
+  assert.equal(resolveModelKey(moved, models, {}, PROVIDER_NAMES), moved);
+  assert.deepEqual([...scoreLayer({ [moved]: { coding: { level: 2, as_of: "2026-11-19" } } }, models, {}, PROVIDER_NAMES).keys()], [moved]);
+  const scores = { [moved]: { coding: 2 }, "custom-m": { coding: 3 } };
+  assert.doesNotThrow(() => rankCandidates(PROFILE, { candidateModels: ["custom-m"], catalog: { models }, userScores: scores }));
+  // the catalogue's own table is the one read: a pair it declares retired is that provider's own model ...
+  const ranked = rankCandidates(PROFILE, { candidateModels: ["acme/custom-m"], catalog: { models, providerNames: own } });
+  assert.ok(ranked.allCandidates.length > 0);
+  for (const c of ranked.allCandidates) assert.equal(c.canonicalModel, "acme/custom-m");
+  // ... and with its own models and no table, no declaration is read: the same pair is the catalogue's row by its name
+  for (const c of rankCandidates(PROFILE, { candidateModels: ["acme/custom-m"], catalog: { models } }).allCandidates) assert.equal(c.canonicalModel, "custom-m");
+  const [provider, name] = Object.entries(PROVIDER_NAMES.rows).flatMap(([p, n]) => Object.keys(n).filter((k) => n[k].model == null).map((k) => [p, k]))[0];
+  const status = PROVIDER_NAMES.rows[provider][name].status;
+  const warned = (catalog) => selectBestRoute(PROFILE, { candidateModels: [`${provider}/${name}`], catalog }).warnings.some((w) => w.includes(`(${status})`));
+  assert.equal(warned(undefined), true, "the shipped table declares the pair");
+  assert.equal(warned({ models }), false, "not read under a catalogue with its own models and no table");
 });
 
 test("a user score lands where its key's maker default says, the row's own id wins for its row, and the order of keys never matters", () => {

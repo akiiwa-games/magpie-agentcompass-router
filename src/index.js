@@ -28,7 +28,7 @@ import {
   rankCandidates,
   selectBestRoute,
 } from "./allocator.js";
-import { ROUTES, canonicalModel } from "./catalog.js";
+import { ROUTES, canonicalModel, providerNamesOf } from "./catalog.js";
 import {
   SessionContinuityStore,
   analyzeTurnState,
@@ -245,6 +245,7 @@ export async function handleSystemOneRequest(bodyObj, pluginOptions = {}) {
           cacheTtl: pluginOptions.cacheTtl,
           models: pluginOptions.catalog?.models,
           aliases: pluginOptions.catalog?.aliases,
+          providerNames: providerNamesOf(pluginOptions.catalog),
         })
       : null;
 
