@@ -402,12 +402,14 @@ export function heldTurn(cont, sessionState, facts, { pins, candidateModels, opt
 /**
  * `pinKeepsHold` for one request (contract R3). Every turn the request decides again (`replayedState`) asks it with the same pool,
  * quotas, time and pins, and a held route is judged by ranking that pool, so each held route is judged once per request, not once per
- * replayed turn. Nothing outlives the request: the next one is judged on its own options.
+ * replayed turn. Nothing outlives the request: the next one is judged on its own options. A session with no pinned bundle is one
+ * held route whether it says so with `null`, `""` or not at all (`pinKeepsHold` compares it only with a bundle the pins name), so
+ * those are one key: a typed listing judged from a new route and again from a held turn was ranked twice.
  */
 export function holdJudge(options, candidateModels, liveQuotas, now) {
   const judged = new Map();
   return (pins, session) => {
-    const held = { model: session.target || session.model, effort: session.effort, pinnedBundle: session.pinnedBundle, profile: sessionProfile(session) };
+    const held = { model: session.target || session.model, effort: session.effort, pinnedBundle: session.pinnedBundle || null, profile: sessionProfile(session) };
     const key = JSON.stringify([pins, held]);
     if (!judged.has(key)) judged.set(key, pinKeepsHold(pins, held, { ...options, candidateModels, quotas: liveQuotas, now }));
     return judged.get(key);
