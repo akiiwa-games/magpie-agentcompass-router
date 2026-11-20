@@ -1295,7 +1295,7 @@
           }
         },
         {
-          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 1",
+          "request": "d: eight rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 1",
           "sent": {
             "model": "agentcompass/auto"
           },
@@ -1326,7 +1326,7 @@
           }
         },
         {
-          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 2",
+          "request": "d: eight rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 2",
           "sent": {
             "model": "agentcompass/auto"
           },
@@ -1357,7 +1357,7 @@
           }
         },
         {
-          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 3",
+          "request": "d: eight rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 3",
           "sent": {
             "model": "agentcompass/auto"
           },
@@ -1388,7 +1388,7 @@
           }
         },
         {
-          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 4",
+          "request": "d: eight rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 4",
           "sent": {
             "model": "agentcompass/auto"
           },
@@ -1419,7 +1419,7 @@
           }
         },
         {
-          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 5",
+          "request": "d: eight rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 5",
           "sent": {
             "model": "agentcompass/auto"
           },
