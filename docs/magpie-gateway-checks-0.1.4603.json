@@ -1,0 +1,1459 @@
+{
+  "magpieVersion": "0.1.4603",
+  "magpieBinarySha256": "98dbbe4c32ed7e0de257274bb275b1b8bdcb9e6eb25aaf896d0293ba785eb183",
+  "bun": "1.4.5 (bun-linux-x64-musl, the plugin host through MAGPIE_BUN)",
+  "pluginCommit": "20c6730",
+  "date": "2026-11-21",
+  "setup": [
+    "The release binary magpie-cli-linux-amd64 in WSL2 (Docker Desktop's docker-desktop distribution), in a mount, PID and network namespace of its own: loopback only, the host's drives unmounted, a HOME of its own, MAGPIE_NO_ACCOUNTS=1. No sign-in, no key of the machine, no request beyond loopback (Magpie's own attempts at vendor hosts, models.dev and its partner list fail there, as its log shows).",
+    "Presets openai, anthropic, google, deepseek, mistral and opencode-zen added with `magpie provider add <preset> key=sk-mock-<preset> url=... responses=... anthropic=... gemini=...`, every endpoint at one mock upstream on loopback that records the model and effort fields of each request and answers each API's shape. The mock lists no models, so each preset lists the models of Magpie's bundled catalog.",
+    "Listed by hand for the plan's 'if the gateway lists' checks (not in Magpie's catalog for these presets): google/gemini-3.1-flash-lite-preview (run a), opencode-zen/deepseek-v4-flash and opencode-zen/deepseek-ai/deepseek-v4-pro (run c), with `magpie provider models <preset> +<id>`.",
+    "The plugin from the port's working tree at pluginCommit, `magpie plugin add`, `plugin options` and `plugin login agentcompass`, then `magpie web`. candidateModels is the converter's output on the gateway's own GET /v1/models in every run; the classifier is a test double on loopback (Mode B only).",
+    "Each request goes to /v1/chat/completions with the pin as `pinned_model` in the body; the decision is the same request sent to /v1/systemone with `decisionProviderDetails: true` (the pin in `state`). `magpieRequestRow` is Magpie's own /v1/magpie/usage/requests row."
+  ],
+  "converter": {
+    "models": 115,
+    "withLevels": 92,
+    "rowsWhoseEffortsDifferFromMagpiesLevels": [],
+    "stderr": "",
+    "noLevelsBecomeDefault": true,
+    "examples": [
+      {
+        "id": "openai/gpt-6.1-sol",
+        "owned_by": "openai",
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ],
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ],
+        "ok": true
+      },
+      {
+        "id": "google/gemini-3.5-flash-lite",
+        "owned_by": "google",
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ],
+        "efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ],
+        "ok": true
+      },
+      {
+        "id": "deepseek/deepseek-v4-pro",
+        "owned_by": "deepseek",
+        "levels": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ],
+        "efforts": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ],
+        "ok": true
+      },
+      {
+        "id": "mistral/ministral-8b-2512",
+        "owned_by": "mistral",
+        "levels": [],
+        "efforts": [
+          "default"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "runs": {
+    "a": {
+      "what": "item 2 (Mode A on the converter's rows, a default row) and item 4 (names read by their provider)",
+      "failed": null,
+      "requests": [
+        {
+          "request": "2: Mode A, converter rows, bulk",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "openai/gpt-6-sol",
+            "targetEffort": "low",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ],
+          "check": {
+            "req": "openai/gpt-6-sol",
+            "rowLevels": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "effortListed": null,
+            "upstreamModel": "gpt-6-sol",
+            "upstreamEffort": {
+              "reasoning_effort": "low"
+            }
+          }
+        },
+        {
+          "request": "2: Mode A, converter rows, coding",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "openai/gpt-6-sol",
+            "targetEffort": "medium",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "check": {
+            "req": "openai/gpt-6-sol",
+            "rowLevels": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "effortListed": null,
+            "upstreamModel": "gpt-6-sol",
+            "upstreamEffort": {
+              "reasoning_effort": "medium"
+            }
+          }
+        },
+        {
+          "request": "2: Mode A, converter rows, hard",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-astra",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-astra",
+            "req": "openai/gpt-6-astra",
+            "served": "gpt-6-astra",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "openai/gpt-6-astra",
+            "targetEffort": "high",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ],
+          "check": {
+            "req": "openai/gpt-6-astra",
+            "rowLevels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "effortListed": null,
+            "upstreamModel": "gpt-6-astra",
+            "upstreamEffort": {
+              "reasoning_effort": "high"
+            }
+          }
+        },
+        {
+          "request": "2: a default row pinned",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "mistral/ministral-8b-2512:default"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "mistral",
+              "path": "/v1/chat/completions",
+              "model": "ministral-8b-2512",
+              "effort": {}
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "mistral",
+            "model": "ministral-8b-2512",
+            "req": "mistral/ministral-8b-2512",
+            "served": "ministral-8b-2512",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "mistral/ministral-8b-2512",
+            "targetEffort": "default",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "check": {
+            "upstreamModel": "ministral-8b-2512",
+            "upstreamEffort": {},
+            "rowEffort": null
+          }
+        },
+        {
+          "request": "4: deepseek-v4-pro pinned",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-pro"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-v4-pro",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-v4-pro",
+            "req": "deepseek/deepseek-v4-pro",
+            "served": "deepseek-v4-pro",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "deepseek/deepseek-v4-pro",
+            "targetEffort": "max",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          }
+        },
+        {
+          "request": "4: deepseek-v4-flash pinned",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "deepseek/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "deepseek",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-flash",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "req": "deepseek/deepseek-flash",
+            "served": "deepseek-flash",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "deepseek/deepseek-flash",
+            "targetEffort": "max",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          }
+        },
+        {
+          "request": "4: automatic routing with google/gemini-3.1-flash-lite-preview listed",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "openai/gpt-6-sol",
+            "targetEffort": "low",
+            "warnings": [
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          }
+        },
+        {
+          "request": "4: google/gemini-3.1-flash-lite-preview pinned",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "google/gemini-3.1-flash-lite-preview"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "google",
+              "path": "/v1/chat/completions",
+              "model": "gemini-3.1-flash-lite-preview",
+              "effort": {
+                "reasoning_effort": "minimal"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "google",
+            "model": "gemini-3.1-flash-lite-preview",
+            "req": "google/gemini-3.1-flash-lite-preview",
+            "served": "gemini-3.1-flash-lite-preview",
+            "effort": "minimal",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "google/gemini-3.1-flash-lite-preview",
+            "targetEffort": "minimal",
+            "warnings": [
+              "data error: no trusted data for the demanded category coding on google/gemini-3.1-flash-lite-preview (missing coding; fill with `agentcompass score set google/gemini-3.1-flash-lite-preview coding <level>` or in the tray Manual Scores panel); dispatched because it was named",
+              "data error: no Time/Task for google/gemini-3.1-flash-lite-preview at minimal (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion); dispatched because it was named, hours are the task's own estimate",
+              "candidate name google/gemini-3.1-flash-lite-preview has no row: google no longer serves this name (retired), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          }
+        },
+        {
+          "request": "4: modelsByProvider mistral [ministral-8b-2512], a request to mistral/ministral-8b-2512",
+          "sent": {
+            "model": "mistral/ministral-8b-2512"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "mistral",
+              "path": "/v1/chat/completions",
+              "model": "ministral-8b-2512",
+              "effort": {
+                "reasoning_effort": "none"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "mistral",
+            "model": "ministral-8b-2512",
+            "req": "mistral/ministral-8b-2512",
+            "served": "ministral-8b-2512",
+            "effort": "none",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          }
+        }
+      ]
+    },
+    "b": {
+      "what": "item 3 (Mode B's effort answer, a group at effort=auto with the plugin as its classifier)",
+      "failed": null,
+      "requests": [
+        {
+          "request": "3: group/effort-group, plugin pins openai/gpt-6.1-terra:none",
+          "sent": {
+            "model": "group/effort-group"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-terra",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-terra",
+            "req": "group/effort-group",
+            "served": "gpt-6.1-terra",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "pinnedEffort": "none",
+            "upstreamModel": "gpt-6.1-terra",
+            "upstreamEffort": {
+              "reasoning_effort": "low"
+            },
+            "rowEffort": "low"
+          }
+        },
+        {
+          "request": "3: group/minimal-group, plugin pins google/gemini-3.5-flash-lite:minimal",
+          "sent": {
+            "model": "group/minimal-group"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "google",
+              "path": "/v1/chat/completions",
+              "model": "gemini-3.5-flash-lite",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "google",
+            "model": "gemini-3.5-flash-lite",
+            "req": "group/minimal-group",
+            "served": "gemini-3.5-flash-lite",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "pinnedEffort": "minimal",
+            "upstreamModel": "gemini-3.5-flash-lite",
+            "upstreamEffort": {
+              "reasoning_effort": "low"
+            },
+            "rowEffort": "low"
+          }
+        },
+        {
+          "request": "3: group/effort-group, plugin pins openai/gpt-6.1-terra:ultra",
+          "sent": {
+            "model": "group/effort-group"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-terra",
+              "effort": {
+                "reasoning_effort": "xhigh"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-terra",
+            "req": "group/effort-group",
+            "served": "gpt-6.1-terra",
+            "effort": "xhigh",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "pinnedEffort": "ultra",
+            "upstreamModel": "gpt-6.1-terra",
+            "upstreamEffort": {
+              "reasoning_effort": "xhigh"
+            },
+            "rowEffort": "xhigh"
+          }
+        },
+        {
+          "request": "3: group/effort-group, plugin pins openai/gpt-6.1-terra:high",
+          "sent": {
+            "model": "group/effort-group"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-terra",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-terra",
+            "req": "group/effort-group",
+            "served": "gpt-6.1-terra",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "pinnedEffort": "high",
+            "upstreamModel": "gpt-6.1-terra",
+            "upstreamEffort": {
+              "reasoning_effort": "high"
+            },
+            "rowEffort": "high"
+          }
+        }
+      ]
+    },
+    "c": {
+      "what": "item 5 (named models)",
+      "failed": null,
+      "requests": [
+        {
+          "request": "5: bare gpt-6.1-sol (listed on openai and opencode-zen)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "gpt-6.1-sol"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "req": "auto/gpt-6.1-sol",
+            "served": "gpt-6.1-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "auto/gpt-6.1-sol",
+            "targetEffort": "medium",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: bare gpt-6.1-sol with openai/gpt-6.1-sol unchecked",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "gpt-6.1-sol"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "req": "auto/gpt-6.1-sol",
+            "served": "gpt-6.1-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "auto/gpt-6.1-sol",
+            "targetEffort": "medium",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: openai/gpt-6.1-sol while that row is unchecked",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "openai/gpt-6.1-sol"
+          },
+          "status": 503,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "agentcompass-systemone",
+            "req": "agentcompass/agentcompass-systemone",
+            "served": "agentcompass-systemone",
+            "status": 200
+          },
+          "reply": "{\"error\":{\"code\":null,\"message\":\"agentcompass: pin_unavailable: pinned model openai/gpt-6.1-sol cannot serve this request\",\"param\":null,\"type\":\"api_error\"}}\n",
+          "decision": {
+            "status": 200,
+            "ok": false,
+            "error": "no_route",
+            "refusal": "pin_unavailable: pinned model openai/gpt-6.1-sol cannot serve this request",
+            "warnings": [
+              "pinned model openai/gpt-6.1-sol is unavailable: unchecked in model management",
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: pinned model openai/gpt-6.1-sol is unavailable: unchecked in model management"
+          ]
+        },
+        {
+          "request": "5: <preset>/<model with a slash>: opencode-zen/deepseek-ai/deepseek-v4-pro",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "opencode-zen/deepseek-ai/deepseek-v4-pro"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "opencode-zen",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-ai/deepseek-v4-pro",
+              "effort": {
+                "reasoning_effort": "max"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "opencode-zen",
+            "model": "deepseek-ai/deepseek-v4-pro",
+            "req": "opencode-zen/deepseek-ai/deepseek-v4-pro",
+            "served": "deepseek-ai/deepseek-v4-pro",
+            "effort": "max",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "opencode-zen/deepseek-ai/deepseek-v4-pro",
+            "targetEffort": "max",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: nosuchprefix/gpt-6.1-sol",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "nosuchprefix/gpt-6.1-sol"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6.1-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "req": "auto/gpt-6.1-sol",
+            "served": "gpt-6.1-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "auto/gpt-6.1-sol",
+            "targetEffort": "medium",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          }
+        },
+        {
+          "request": "5: openai/",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "openai/"
+          },
+          "status": 503,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "agentcompass-systemone",
+            "req": "agentcompass/agentcompass-systemone",
+            "served": "agentcompass-systemone",
+            "status": 200
+          },
+          "reply": "{\"error\":{\"code\":null,\"message\":\"agentcompass: invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>.\",\"param\":null,\"type\":\"api_error\"}}\n",
+          "decision": {
+            "status": 200,
+            "ok": false,
+            "error": "invalid_model_pin",
+            "refusal": "invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>.",
+            "warnings": [
+              "invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
+          ]
+        },
+        {
+          "request": "5: /gpt-6.1-sol",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "/gpt-6.1-sol"
+          },
+          "status": 503,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "agentcompass-systemone",
+            "req": "agentcompass/agentcompass-systemone",
+            "served": "agentcompass-systemone",
+            "status": 200
+          },
+          "reply": "{\"error\":{\"code\":null,\"message\":\"agentcompass: invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>.\",\"param\":null,\"type\":\"api_error\"}}\n",
+          "decision": {
+            "status": 200,
+            "ok": false,
+            "error": "invalid_model_pin",
+            "refusal": "invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>.",
+            "warnings": [
+              "invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: invalid_model_pin: constraints.model '/gpt-6.1-sol' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
+          ]
+        },
+        {
+          "request": "5: onProvider, request to mistral/mistral-large-4 pinning opencode-zen/mistral-large-4",
+          "sent": {
+            "model": "mistral/mistral-large-4",
+            "pinned_model": "opencode-zen/mistral-large-4"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "mistral",
+              "path": "/v1/chat/completions",
+              "model": "mistral-large-4",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "mistral",
+            "model": "mistral-large-4",
+            "req": "mistral/mistral-large-4",
+            "served": "mistral-large-4",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: pinned model opencode-zen/mistral-large-4 is not among the candidates"
+          ]
+        },
+        {
+          "request": "5: onRequest, opencode-zen/mistral-large-4 pinned, both presets in candidateModels",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "opencode-zen/mistral-large-4"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "opencode-zen",
+              "path": "/v1/chat/completions",
+              "model": "mistral-large-4",
+              "effort": {
+                "reasoning_effort": "high"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "opencode-zen",
+            "model": "mistral-large-4",
+            "req": "opencode-zen/mistral-large-4",
+            "served": "mistral-large-4",
+            "effort": "high",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "opencode-zen/mistral-large-4",
+            "targetEffort": "high",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: onRequest, opencode-zen/mistral-large-4 pinned while unchecked",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "opencode-zen/mistral-large-4"
+          },
+          "status": 503,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "agentcompass-systemone",
+            "req": "agentcompass/agentcompass-systemone",
+            "served": "agentcompass-systemone",
+            "status": 200
+          },
+          "reply": "{\"error\":{\"code\":null,\"message\":\"agentcompass: pin_unavailable: pinned model opencode-zen/mistral-large-4 cannot serve this request\",\"param\":null,\"type\":\"api_error\"}}\n",
+          "decision": {
+            "status": 200,
+            "ok": false,
+            "error": "no_route",
+            "refusal": "pin_unavailable: pinned model opencode-zen/mistral-large-4 cannot serve this request",
+            "warnings": [
+              "pinned model opencode-zen/mistral-large-4 is unavailable: unchecked in model management",
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: pinned model opencode-zen/mistral-large-4 is unavailable: unchecked in model management",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: session turn 1, pinned anthropic/claude-opus-5-5",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "anthropic/claude-opus-5-5"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "anthropic",
+              "path": "/v1/messages",
+              "model": "claude-opus-5-5",
+              "effort": {
+                "output_config": "medium",
+                "thinking": "{\"display\":\"summarized\",\"type\":\"adaptive\"}"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "anthropic",
+            "model": "claude-opus-5-5",
+            "req": "anthropic/claude-opus-5-5",
+            "served": "claude-opus-5-5",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions → /v1/messages"
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: session turn 2, bare claude-opus-5-5 (keeps the hold)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "claude-opus-5-5"
+          },
+          "status": 404,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"type\":\"not_found_error\",\"message\":\"AgentCompass: agentcompass answers only /systemone (System One decisions) (HTTP 404, not_found_error)\"}}",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [error]: onRequest: took too long",
+            "gateway: Bun's call to agentcompass/auto on agentcompass failed: 404 after 8ms: AgentCompass: agentcompass answers only /systemone (System One decisions)"
+          ]
+        },
+        {
+          "request": "5: session turn 3, pinning opencode-zen/claude-opus-5-5 (the hold gives way)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "opencode-zen/claude-opus-5-5"
+          },
+          "status": 404,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"type\":\"not_found_error\",\"message\":\"AgentCompass: agentcompass answers only /systemone (System One decisions) (HTTP 404, not_found_error)\"}}",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [error]: onRequest: took too long"
+          ]
+        },
+        {
+          "request": "5: session turn 4, bare claude-opus-5-5 after the pin",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "claude-opus-5-5"
+          },
+          "status": 404,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"type\":\"not_found_error\",\"message\":\"AgentCompass: agentcompass answers only /systemone (System One decisions) (HTTP 404, not_found_error)\"}}",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [error]: onRequest: took too long"
+          ]
+        },
+        {
+          "request": "5: session turn 5, openai/ (refused, keeps nothing)",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "openai/"
+          },
+          "status": 503,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"code\":null,\"message\":\"agentcompass: invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>.\",\"param\":null,\"type\":\"api_error\"}}\n",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: invalid_model_pin: constraints.model 'openai/' is malformed (empty prefix or model segment around '/'); write a bare model name (<model>) or <provider>/<model>."
+          ]
+        },
+        {
+          "request": "5: automatic routing with opencode-zen/deepseek-v4-flash listed",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "openai/gpt-6-sol",
+            "targetEffort": "low",
+            "warnings": [
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+          ]
+        },
+        {
+          "request": "5: opencode-zen/deepseek-v4-flash pinned",
+          "sent": {
+            "model": "agentcompass/auto",
+            "pinned_model": "opencode-zen/deepseek-v4-flash"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "opencode-zen",
+              "path": "/v1/chat/completions",
+              "model": "deepseek-v4-flash",
+              "effort": {
+                "reasoning_effort": "low"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "opencode-zen",
+            "model": "deepseek-v4-flash",
+            "req": "opencode-zen/deepseek-v4-flash",
+            "served": "deepseek-v4-flash",
+            "effort": "low",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "decision": {
+            "status": 200,
+            "ok": true,
+            "targetModel": "opencode-zen/deepseek-v4-flash",
+            "targetEffort": "low",
+            "warnings": [
+              "data error: no trusted data for the demanded category coding on opencode/deepseek-v4-flash (missing coding; fill with `agentcompass score set opencode/deepseek-v4-flash coding <level>` or in the tray Manual Scores panel); dispatched because it was named",
+              "data error: no Time/Task for opencode/deepseek-v4-flash at low (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion); dispatched because it was named, hours are the task's own estimate",
+              "candidate name opencode-zen/deepseek-v4-flash has no row: opencode serves this name as weights the public data has no row for (other_weights), by provider_names: no scores, so it leaves automatic routing (name it to dispatch it)"
+            ]
+          },
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: data error: no trusted data for the demanded category coding on opencode/deepseek-v4-flash (missing coding; fill with `agentcompass score set opencode/deepseek-v4-flash coding <level>` or in the tray Manual Scores panel); dispatched because it was named",
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [warn]: agentcompass: data error: no Time/Task for opencode/deepseek-v4-flash at low (Artificial Analysis, arena.ai Agent on its scale, or a same-series effort conversion); dispatched because it was named, hours are the task's own estimate"
+          ]
+        }
+      ]
+    },
+    "d": {
+      "what": "a conversation's later turns against Magpie's 250 ms onRequest limit",
+      "failed": null,
+      "requests": [
+        {
+          "request": "d: converter pool (115 rows), turn 1",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: converter pool (115 rows), turn 2",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: converter pool (115 rows), turn 3",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: converter pool (115 rows), turn 4",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 404,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"type\":\"not_found_error\",\"message\":\"AgentCompass: agentcompass answers only /systemone (System One decisions) (HTTP 404, not_found_error)\"}}",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [error]: onRequest: took too long",
+            "gateway: Bun's call to agentcompass/auto on agentcompass failed: 404 after 112ms: AgentCompass: agentcompass answers only /systemone (System One decisions)"
+          ],
+          "check": {
+            "status": 404,
+            "upstream": null,
+            "tooLong": true
+          }
+        },
+        {
+          "request": "d: converter pool (115 rows), turn 5",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 404,
+          "upstream": [],
+          "magpieRequestRow": {
+            "provider": "agentcompass",
+            "model": "auto",
+            "req": "agentcompass/auto",
+            "effort": "high",
+            "status": 404,
+            "ep": "/v1/chat/completions"
+          },
+          "reply": "{\"error\":{\"type\":\"not_found_error\",\"message\":\"AgentCompass: agentcompass answers only /systemone (System One decisions) (HTTP 404, not_found_error)\"}}",
+          "magpieLog": [
+            "middleware /run/magpie-sandbox-scratch/items/agentcompass [error]: onRequest: took too long"
+          ],
+          "check": {
+            "status": 404,
+            "upstream": null,
+            "tooLong": true
+          }
+        },
+        {
+          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 1",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 2",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 3",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 4",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        },
+        {
+          "request": "d: ten rows (openai/gpt-6.1-terra, openai/gpt-6.1-sol, openai/gpt-6-luna, openai/gpt-6-sol, openai/gpt-6-astra, anthropic/claude-sonnet-5-5, anthropic/claude-opus-5-5, google/gemini-4-argon), turn 5",
+          "sent": {
+            "model": "agentcompass/auto"
+          },
+          "status": 200,
+          "upstream": [
+            {
+              "preset": "openai",
+              "path": "/v1/chat/completions",
+              "model": "gpt-6-sol",
+              "effort": {
+                "reasoning_effort": "medium"
+              }
+            }
+          ],
+          "magpieRequestRow": {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "req": "openai/gpt-6-sol",
+            "served": "gpt-6-sol",
+            "effort": "medium",
+            "status": 200,
+            "ep": "/v1/chat/completions"
+          },
+          "check": {
+            "status": 200,
+            "upstream": "openai/gpt-6-sol",
+            "tooLong": false
+          }
+        }
+      ]
+    }
+  },
+  "notRun": [
+    "Item 5, two seats of one provider: which seat Magpie used and whether onAccount was asked. It needs Magpie's own Claude subscription seats (real sign-ins); the plugin's side of it is in test/engine-071.test.mjs.",
+    "Item 6, Scenario 13: no real sign-in was provided."
+  ]
+}
