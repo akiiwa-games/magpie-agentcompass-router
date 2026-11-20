@@ -811,7 +811,8 @@ async function main() {
     const expectRoute = (profile, options = {}) => {
       const d = selectBestRoute(profile, { candidateModels: POOL, ...options });
       assert.equal(d.ok, true, `selectBestRoute must route ${profile.work_kind}: ${JSON.stringify(d.refusal ?? d.error ?? null)}`);
-      return `${withoutProvider(d.targetModel)}:${d.targetEffort}`;
+      // as the route reaches the upstream: an `ultra` route is sent as `max` (the middleware's MAGPIE_SUFFIX_EFFORT, Magpie's own)
+      return `${withoutProvider(d.targetModel)}:${d.targetEffort === "ultra" ? "max" : d.targetEffort}`;
     };
     const expectModel = (profile, options) => expectRoute(profile, options).split(":")[0];
     const expectEffort = (profile, options) => expectRoute(profile, options).split(":")[1];
