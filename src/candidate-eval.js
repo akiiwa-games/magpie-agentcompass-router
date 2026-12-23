@@ -59,7 +59,6 @@ export const QUOTA_DATA_ERRORS = [QUOTA_READING_UNAVAILABLE, QUOTA_LONG_UNREAD, 
 export const MARKED_UNHEALTHY = "model is currently marked unhealthy";
 export const EXPLICIT_MODEL_CONSTRAINT = "explicit model constraint";
 export const EXPLICIT_EFFORT_CONSTRAINT = "explicit effort constraint";
-export const EXPLICIT_BUNDLE_CONSTRAINT = "explicit bundle constraint";
 export const MARKED_BY_PARENT = "marked unavailable by the parent";
 const INF = Number.POSITIVE_INFINITY;
 const HOUR_MS = 3600000;
@@ -575,9 +574,6 @@ export function evaluateBundle(bundle, task, ctx) {
   if (info.text_only && task.file_transfer) taskExclude("this text-only runner cannot transfer or apply local files");
   if ((task.constraint_model || task.constraint_bundle) && !pinHit) taskExclude(EXPLICIT_MODEL_CONSTRAINT);
   if (task.constraint_effort && String(scoringEffort(bundle, info) || "").toLowerCase() !== task.constraint_effort) taskExclude(EXPLICIT_EFFORT_CONSTRAINT);
-  // A named bundle (its id, the entry it was split from, or the row a named effort was cut from) is the only one that runs.
-  const namedBundle = task.pinned_bundle || task.constraint_bundle;
-  if (namedBundle && ![bundle.id, bundle.source_id, bundle.pin_carrier].includes(namedBundle)) taskExclude(EXPLICIT_BUNDLE_CONSTRAINT);
 
   // Rule B: a demanded category with no data at all, no cited usd on a metered account, or unknown image_input modality when
   // the task demands image input (needs_visual, or tool_operation 3), leaves automatic routing; naming the model still dispatches it, with the

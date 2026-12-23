@@ -4,10 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { rankCandidates, sessionProfile } from "../src/allocator.js";
+import { rankCandidates, selectBestRoute, sessionProfile } from "../src/allocator.js";
 import { fiveAxisContinuityValue } from "../src/axis-scores.js";
 import { compareOrder } from "../src/candidate-ranking.js";
 import { healthFactor, windowWeight } from "../src/quota-economy.js";
+import { isModelQuotaExhausted } from "../src/quota.js";
 import { profile } from "./profile.mjs";
 
 const REMOTE_RUNNER = "dot"; // a catalogue row with `excluded_when: local_only`: it runs on a computer of its own
@@ -80,4 +81,29 @@ test("at equal net score the order goes: the sooner start, an unmetered route, t
   assert.ok(compareOrder(roomy, tight) < 0, "more pace slack first");
   assert.ok(compareOrder(order({ duration_hours: 0.5 }), order()) < 0, "faster completion first");
   assert.ok(compareOrder(order({ score: 2 }), order({ available_in_hours: 0, unmetered: true })) < 0, "net score decides before anything");
+});
+
+// ------------------------------------------------------------------------------------------------ what the gateway's readings say
+
+const NOW = Date.parse("2026-11-07T00:00:00Z");
+
+test("a bundle the host pins is the only one that runs; a task's own pinned_bundle is the plan's preference", () => {
+  const quotas = { "claude/a": { plan: "max", windows: [{ name: "7 days", used: 100, resetHours: 100 }] } };
+  const options = { candidateModels: ["claude-opus-5-5:high", "gpt-6.1-sol:high"], quotas, now: NOW };
+  const pinned = selectBestRoute(profile(), { ...options, pinnedBundle: "claude-opus-5-5:high" });
+  assert.equal(pinned.ok, false, pinned.targetModel);
+  const preferred = selectBestRoute({ profile: profile(), pinned_bundle: "claude-opus-5-5:high" }, options);
+  assert.equal(preferred.targetModel, "gpt-6.1-sol");
+});
+
+test("a failing account's reading with no reset says nothing: it cannot prove the current cycle", () => {
+  const quotas = { "antigravity/a": { plan: "ultra5", error: "read failed", last_success_at: new Date(NOW - 3600000).toISOString(), windows: [{ name: "gemini-weekly", used: 0 }, { name: "gemini-5h", used: 0 }] } };
+  const [row] = rankCandidates(profile(), { candidateModels: ["gemini-3.8-flash-high"], quotas, now: NOW }).allCandidates;
+  assert.ok(row.excluded.some((r) => r.includes("quota reading unavailable")), row.excluded.join(" | "));
+});
+
+test("a window whose reset has passed does not break a session hold as used up", () => {
+  const reading = (resetHours) => ({ "claude/a": { plan: "max", windows: [{ name: "7 days", used: 100, resetHours }] } });
+  assert.equal(isModelQuotaExhausted("claude-opus-5-5", reading(10), undefined, NOW), true);
+  assert.equal(isModelQuotaExhausted("claude-opus-5-5", reading(-1), undefined, NOW), false);
 });

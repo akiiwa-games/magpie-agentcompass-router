@@ -1,8 +1,8 @@
 /**
  * Quota windows and pools (`quota_pools.py`, `window_scope.py`): which windows a bundle draws, their state, how a pool's members
  * pool into one window and split a work over them, and the refusals they raise. Times are epoch milliseconds. Not carried:
- * in-flight dispatch reservations, cadence windows, confirmed exhaustion latches and turn holds (they read the worker
- * launcher's own records, which the gateway does not have).
+ * in-flight dispatch reservations, cadence windows and confirmed exhaustion latches (they read the worker launcher's own
+ * records, which the gateway does not have).
  *
  * Pure ES2022 module with zero external or Node-only dependencies (Bun and Magpie's `moejs`).
  */
@@ -58,6 +58,117 @@ export function bindsAny(names, ...sources) {
   return declared.some(sourceBinds);
 }
 
+// ---------------------------------------------------------------------------- readings
+
+/**
+ * One window's reading (`usage_reading.window_state`): what is used and left, and the reset. Only a current reading whose reset
+ * is still ahead says what is left before it.
+ */
+export function windowReading({ id, used = null, resetMs = null, rateLimited = false, models = null }, now, current = true) {
+  const passed = resetMs === null ? null : resetMs <= now;
+  const left = used === null ? null : 100 - used;
+  return {
+    id,
+    used_pct: used,
+    resets_at: resetMs === null ? null : new Date(resetMs).toISOString(),
+    seconds_until_reset: resetMs === null ? null : Math.max(0, (resetMs - now) / 1000),
+    reset_time_passed: passed,
+    observed_remaining_pct: left,
+    remaining_pct_before_reset: passed === false && current ? left : null,
+    ...(rateLimited && passed === false ? { rate_limited: true } : {}),
+    ...(models ? { models } : {}),
+  };
+}
+
+/**
+ * One pooled window reading built from its members' own (`windowReading` of one account's window each): what is left is the sum
+ * over the members whose share is read, in percent of one account; the used share is the mean of the read ones; the reset is the
+ * next partial refill (the soonest reset still ahead of a member that has spent some, else the soonest one ahead), and it has
+ * passed only when every member's has. The members travel with it: each is priced and gated on its own window. Null for no member.
+ */
+export function pooledReading(id, members, models = null) {
+  if (members.length === 0) return null;
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const left = members.map((m) => m.observed_remaining_pct).filter(isNum);
+  // A member whose window reports no reset (an idle account) counts with what it shows left.
+  const before = members
+    .map((m) => (isNum(m.remaining_pct_before_reset) ? m.remaining_pct_before_reset : m.reset_time_passed === null ? m.observed_remaining_pct : null))
+    .filter(isNum);
+  const used = members.map((m) => m.used_pct).filter(isNum);
+  const active = members.filter((m) => m.reset_time_passed === false);
+  const spent = active.filter((m) => (m.used_pct || 0) > 0);
+  const first = (spent.length > 0 ? spent : active).reduce((a, b) => (a === null || parseTime(b.resets_at) < parseTime(a.resets_at) ? b : a), null);
+  return {
+    id,
+    used_pct: used.length > 0 ? sum(used) / used.length : null,
+    resets_at: first ? first.resets_at : null,
+    seconds_until_reset: first ? first.seconds_until_reset : null,
+    reset_time_passed: members.every((m) => m.reset_time_passed === true) ? true : first ? false : null,
+    observed_remaining_pct: left.length > 0 ? sum(left) : null,
+    remaining_pct_before_reset: before.length > 0 ? sum(before) : null,
+    accounts: members.length,
+    members: [...members],
+    ...(models ? { models } : {}),
+  };
+}
+
+/**
+ * `{member position: hold}` for the pool members that cannot take a turn now: a member takes a turn only while every one of its
+ * own general windows (those not scoped to a model) has room. A window stops it while its reading shows nothing left and its
+ * reset has not passed; the hold names the window that ends it, the one of those that resets last (one with no reset: unknown).
+ */
+function turnHolds(accountSpec, windows) {
+  const configured = (accountSpec && accountSpec.windows) || {};
+  const stops = new Map();
+  for (const w of windows) {
+    if (!w || !Array.isArray(w.members) || declaresScope(w) || declaresScope(configured[w.id])) continue;
+    for (const m of w.members) {
+      const left = m.observed_remaining_pct;
+      if (!isNum(left) || left > 0 || m.reset_time_passed === true) continue;
+      if (!stops.has(m.position)) stops.set(m.position, []);
+      stops.get(m.position).push({ reset: parseTime(m.resets_at), id: w.id, member: m });
+    }
+  }
+  const holds = new Map();
+  for (const [position, found] of stops) {
+    const unknown = found.find((f) => f.reset === null);
+    const last = unknown || found.reduce((a, b) => (b.reset > a.reset ? b : a));
+    holds.set(position, {
+      window: last.id,
+      resets_at: unknown ? null : last.member.resets_at,
+      seconds_until_reset: unknown ? null : last.member.seconds_until_reset,
+      current: isNum(last.member.remaining_pct_before_reset),
+    });
+  }
+  return holds;
+}
+
+/** One window of a held member: nothing left until the member can take a turn; its own reading comes back then (`afterReset`). */
+function heldReading(member, hold) {
+  if (!isNum(member.observed_remaining_pct)) return member;
+  return {
+    ...member,
+    used_pct: 100,
+    observed_remaining_pct: 0,
+    remaining_pct_before_reset: hold.current ? 0 : null,
+    resets_at: hold.resets_at,
+    seconds_until_reset: hold.seconds_until_reset,
+    reset_time_passed: hold.resets_at === null ? null : false,
+    held: { window: hold.window, own: member },
+  };
+}
+
+/** One account's readings as every routing reader takes them: a held member adds nothing to any window of the pool. */
+function turnWindows(accountSpec, windows) {
+  const holds = turnHolds(accountSpec, windows);
+  if (holds.size === 0) return windows;
+  return windows.map((w) => {
+    if (!w || !Array.isArray(w.members) || !w.members.some((m) => holds.has(m.position))) return w;
+    const members = w.members.map((m) => (holds.has(m.position) ? heldReading(m, holds.get(m.position)) : m));
+    return { ...w, ...pooledReading(w.id, members, w.models) };
+  });
+}
+
 // ---------------------------------------------------------------------------- applicable windows and observations
 
 /**
@@ -67,7 +178,7 @@ export function bindsAny(names, ...sources) {
  */
 export function applicableWindows(accountSpec, model, usageRow, bundle, rawModel) {
   const observed = {};
-  for (const w of (usageRow && usageRow.windows) || []) if (w && w.id && !(w.id in observed)) observed[w.id] = w;
+  for (const w of turnWindows(accountSpec, (usageRow && usageRow.windows) || [])) if (w && w.id && !(w.id in observed)) observed[w.id] = w;
   const configured = (accountSpec && accountSpec.windows) || {};
   const windows = { ...configured };
   for (const wid of Object.keys(observed)) if (!(wid in windows)) windows[wid] = {};
@@ -77,12 +188,19 @@ export function applicableWindows(accountSpec, model, usageRow, bundle, rawModel
     .map(([wid, wspec]) => [wid, wspec, observed[wid] || null]);
 }
 
+/** Whether the reading shows a reset still ahead (a future `resets_at`, else a countdown whose reset has not passed). */
+function resetAhead(observed, now) {
+  const reset = parseTime((observed || {}).resets_at);
+  if (reset !== null) return reset > now;
+  const seconds = (observed || {}).seconds_until_reset;
+  return isNum(seconds) && seconds > 0 && (observed || {}).reset_time_passed !== true;
+}
+
 /** Existing launch protection: a rate-limited window with an active reset, a used-up window, or a window at its own floor. */
 export function belowLaunchFloor(window, observed, usageRow, now) {
   const floor = window.launch_min_remaining_pct;
   const reset = parseTime((observed || {}).resets_at);
-  const seconds = (observed || {}).seconds_until_reset;
-  const activeReset = (reset !== null && reset > now) || (reset === null && isNum(seconds) && seconds > 0 && (observed || {}).reset_time_passed !== true);
+  const activeReset = resetAhead(observed, now);
   if (floor !== undefined && floor !== null && (observed || {}).rate_limited === true && activeReset) return true;
   const fetched = parseTime(usageRow.fetched_at);
   if (
@@ -107,6 +225,11 @@ export function belowLaunchFloor(window, observed, usageRow, now) {
  */
 export function cycleObservation(window, observed, usageRow, now, readFailedOk = false) {
   if (observed === null || observed === undefined || observed.rate_limited === true) return observed || null;
+  if (Array.isArray(observed.members)) {
+    // A pool: each member's reading is kept or dropped as one account's would be, and the pool is what is kept.
+    const kept = observed.members.map((m) => cycleObservation(window, m, usageRow, now, readFailedOk)).filter((m) => m !== null);
+    return pooledReading(observed.id, kept, observed.models);
+  }
   if (observed.reset_time_passed === true) return null;
   if (usageRow.status === null || usageRow.status === undefined || usageRow.status === "fresh") return observed;
   const fetched = parseTime(usageRow.fetched_at);
@@ -114,13 +237,18 @@ export function cycleObservation(window, observed, usageRow, now, readFailedOk =
   const reset = parseTime(observed.resets_at);
   const hours = window.hours;
   if (reset !== null && isNum(hours) && fetched < reset - hours * HOUR_MS) return null;
+  // With no reset, only a reading younger than the window's period, of an available account, still describes this cycle.
+  if (reset === null && isNum(hours) && (usageRow.available === false || (now - fetched) / 1000 > hours * 3600)) return null;
   return observed;
 }
 
 /** Why a drawn window refuses any launch now, whatever the task's size; null when it does not. */
 export function windowRefusal(wid, window, observed, usageRow, now, latched = new Set()) {
-  if (latched.has(wid)) return `${wid}: quota confirmed exhausted; refresh quota or replan`;
-  if (belowLaunchFloor(window, observed, usageRow, now)) return `${wid}: confirmed exhausted or below launch floor; refresh quota or replan`;
+  if (latched.has(wid)) return `${wid}: quota confirmed exhausted`;
+  // With no reset ahead in the reading there is no time to start at: the refusal says so.
+  if (belowLaunchFloor(window, observed, usageRow, now)) {
+    return `${wid}: confirmed exhausted or below launch floor${resetAhead(observed, now) ? "" : "; no reset of it is observed"}`;
+  }
   return null;
 }
 
@@ -314,6 +442,10 @@ export function windowState(wid, spec, observed, accountSpec, now, shortHours, a
     target_remaining: full * Math.min(1.0, endHours / hours),
     reset_at: observed.resets_at === undefined ? null : observed.resets_at,
   });
+  if (observed.held) {
+    // A pool member that cannot take a turn (`turnWindows`): its own window's state is what comes back (`afterReset`).
+    row.held = { window: observed.held.window, own: windowState(wid, spec, observed.held.own, accountSpec, now, shortHours, accountStale, expectedResetAt) };
+  }
   return row;
 }
 
@@ -333,6 +465,9 @@ export function afterReset(state, hours, { startHours = null, holds = null } = {
   const expiry = state.expiry_hours;
   const left = expiry === null || expiry === undefined ? null : expiry - at;
   if (left !== null && left <= 0) return null;
+  const own = state.held && state.held.own;
+  // A held pool member comes back with what this window of its own has left, its reset still ahead.
+  if (own && own.known && own.remaining > 0 && own.reset_hours > at) return { ...own, deferred_hours: at };
   const end = left === null ? state.hours : Math.min(state.hours, left);
   const full = state.full ?? 100.0;
   const renewed = {

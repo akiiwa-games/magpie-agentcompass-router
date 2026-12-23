@@ -51,6 +51,8 @@ import {
   canonicalOf,
   dispatchAllowedEfforts,
   pinMatchingBundles,
+  pinPool,
+  rowKeyOf,
   pinMatchesIdentity,
   whenFailure,
 } from "./candidate-eval.js";
@@ -114,7 +116,8 @@ function pinsOf(options, taskOpts) {
   const oc = options.constraints || {};
   return {
     bundle: pick(options.pinnedBundle, options.pinned_bundle, taskOpts?.pinned_bundle),
-    constraintBundle: pick(options.constraintBundle, options.constraint_bundle, taskOpts?.constraint_bundle, c.bundle, oc.bundle),
+    // A bundle the host's options pin is the only one that runs; a task's own `pinned_bundle` is the plan's preference.
+    constraintBundle: pick(options.constraintBundle, options.constraint_bundle, options.pinnedBundle, options.pinned_bundle, taskOpts?.constraint_bundle, c.bundle, oc.bundle),
     model: pick(options.constraintModel, options.constraint_model, options.pinnedModel, options.pinned_model, taskOpts?.constraint_model, c.model, oc.model),
     effort: pick(options.constraintEffort, options.constraint_effort, options.pinnedEffort, options.pinned_effort, taskOpts?.constraint_effort, c.effort, oc.effort),
   };
@@ -156,6 +159,38 @@ function workerOf(continuity, bundles, fleet) {
   const rows = pinMatchingBundles(continuity.previousModel, Object.values(bundles), fleet);
   const row = rows.find((b) => effort && lc(b.effort || "") === effort) || (effort ? null : rows[0]);
   return row ? { bundle: row.id } : null;
+}
+
+/** Why what the user named cannot run, one line per row; `[]` when the task names nothing (`allocator.named_pin_block`). */
+function namedPinBlock(task, candidates) {
+  if (!(task.constraint_model || task.constraint_bundle || task.constraint_effort || task.pinned_bundle)) return [];
+  const offPin = (why) => why === EXPLICIT_MODEL_CONSTRAINT || why === EXPLICIT_EFFORT_CONSTRAINT;
+  const matched = task.pinned_bundle ? candidateForBundle(candidates, task.pinned_bundle) : null;
+  const rows = task.pinned_bundle ? (matched ? [matched] : []) : candidates.filter((c) => !c.excluded.some(offPin));
+  const raw = task.constraint_raw_model;
+  const spelled = raw ? splitEffortSuffix(raw) : { name: task.constraint_model, effort: null };
+  const effort = task.constraint_effort;
+  const inName = effort && !spelled.effort && spelled.name && spelled.name.toLowerCase().endsWith(`-${effort}`);
+  const named = task.pinned_bundle || (raw ? null : task.constraint_bundle) || [spelled.name, inName ? null : effort].filter(Boolean).join(":");
+  if (rows.length === 0) return [`${named}: no configured bundle offers it`];
+  return rows.filter((c) => c.excluded.length > 0).map((c) => `${named} via ${c.id}: ${c.excluded.join("; ")}`);
+}
+
+/** The row keys of the model the task names, or `null` when it names no model (`allocator.named_model_keys`). */
+function namedModelKeys(task, candidates, ctx) {
+  let keys = null;
+  const narrow = (bundles) => {
+    const found = new Set(bundles.map((b) => rowKeyOf(b.model, ctx.fleet)));
+    keys = keys === null ? found : new Set([...keys].filter((k) => found.has(k)));
+  };
+  for (const id of [task.pinned_bundle, task.constraint_bundle]) {
+    if (!id) continue;
+    const c = candidateForBundle(candidates, id);
+    narrow(c ? [c.bundle] : []);
+  }
+  const pin = task.constraint_raw_model || task.constraint_model;
+  if (pin) narrow(pinMatchingBundles(pin, pinPool(ctx), ctx.fleet));
+  return keys;
 }
 
 /**
@@ -244,10 +279,23 @@ export function rankCandidates(profileInput, options = {}) {
   for (const c of candidates) c.eligible = c.excluded.length === 0;
   const pinnedCand = task.pinned_bundle ? candidateForBundle(pool, task.pinned_bundle) : null;
   const top = pinnedCand || pool[0] || null;
-  const deferred = ranking.length === 0 && top ? top : null;
-  const waitFor = deferred
-    ? { bundle: deferred.id, account: deferred.bundle.account, window: deferred.waiting_on ?? null, hours: advisedHours(deferred.available_in_hours) }
+  // A choice that starts only after a reset says which one and how long, inside `can_wait_hours` or past it.
+  const waitFor = top?.available_in_hours
+    ? { bundle: top.id, account: top.bundle.account, window: top.waiting_on ?? null, hours: advisedHours(top.available_in_hours) }
     : null;
+  // A `pinned_bundle` that scores below a candidate that can start within the allowed wait.
+  const better = ranking[0];
+  const betterIfWaiting =
+    better && better !== top && better.available_in_hours && better.score > top.score
+      ? { bundle: better.id, hours: pyRound(better.available_in_hours, 1), score_gain: pyRound(better.score - top.score, 4) }
+      : null;
+  // What a caller that will not wait can have instead: the best candidate that starts now, of the model it named.
+  let startsNow = null;
+  if (waitFor) {
+    const allowed = namedModelKeys(task, candidates, ctx);
+    startsNow = eligible.find((c) => !c.available_in_hours && (allowed === null || allowed.has(rowKeyOf(c.bundle.model, fleet))))?.id ?? null;
+  }
+  const namedBlock = eligible.length === 0 ? namedPinBlock(task, candidates) : [];
   const outRows = outOfScope.map(({ bundle, failure }) => ({
     id: bundle.id,
     model: bundle.model,
@@ -276,6 +324,9 @@ export function rankCandidates(profileInput, options = {}) {
     pin: { model: pinGiven(pins.model) ? pins.model : null, effort: pins.effort || null, bundle: task.pinned_bundle || task.constraint_bundle || null },
     selected: ranking.length > 0 ? top : null,
     wait_for: waitFor,
+    ...(betterIfWaiting ? { better_if_waiting: betterIfWaiting } : {}),
+    ...(startsNow ? { starts_now: startsNow } : {}),
+    ...(namedBlock.length > 0 ? { named_pin_block: namedBlock } : {}),
     can_wait_hours: canWait,
     ranking,
     allCandidates: [...candidates, ...outRows],
@@ -691,7 +742,7 @@ function pinLabel(pin) {
 }
 
 function rowsThePinNames(result) {
-  const notTheOne = (why) => why === "explicit model constraint" || why === "explicit bundle constraint";
+  const notTheOne = (why) => why === "explicit model constraint";
   return result.allCandidates.filter((c) => !c.excluded.some(notTheOne));
 }
 
@@ -809,6 +860,9 @@ export function selectBestRoute(taskOrProfile, options = {}) {
     warnings,
     excluded: result.allCandidates.flatMap((c) => holdsOf(c, result.can_wait_hours).map((reason) => excludedLine(c, reason))),
     ...(result.wait_for ? { wait_for: result.wait_for } : {}),
+    ...(result.better_if_waiting ? { better_if_waiting: result.better_if_waiting } : {}),
+    ...(result.starts_now ? { starts_now: result.starts_now } : {}),
+    ...(result.named_pin_block ? { named_pin_block: result.named_pin_block } : {}),
     ...(result.accounts ? { accounts: result.accounts } : {}),
     score: top ? top.score : null,
     components: top ? top.components : null,
