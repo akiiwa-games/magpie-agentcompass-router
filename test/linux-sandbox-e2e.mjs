@@ -101,6 +101,7 @@ function taskProfile(overrides = {}) {
     secondary_level: 0,
     access: "write",
     local_only: false,
+    needs_repo_files: false,
     needs_visual: false,
     wants_fast: false,
     expected_hours: 0.5,
