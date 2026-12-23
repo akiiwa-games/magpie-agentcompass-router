@@ -695,7 +695,7 @@ export function normalizeQuotaSnapshot(rawQuotas, nowMs = Date.now(), policy = D
     for (const item of rawQuotas) {
       if (!item || typeof item !== "object") continue;
       const provider = String(item.provider || item.type || "").trim().toLowerCase();
-      const account = String(item.name || item.account || item.user || provider || "default").trim();
+      const account = String(item.account || item.user || item.name || provider || "default").trim();
       const key = item.key || (provider ? `${provider}/${account}` : account);
       const rawWindows = Array.isArray(item.windows)
         ? item.windows
