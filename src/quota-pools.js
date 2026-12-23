@@ -41,7 +41,26 @@ export function tagMatches(tag, model) {
   return Boolean(t && m) && `-${m}-`.includes(`-${t}-`);
 }
 
-const declaresScope = (source) => Boolean(source) && typeof source === "object" && (tagsOf(source.models).length > 0 || tagsOf(source.models_except).length > 0);
+const declaresScope = (source) => Boolean(source) && typeof source === "object" && (Boolean(source.scope) || tagsOf(source.models).length > 0 || tagsOf(source.models_except).length > 0);
+
+/**
+ * Magpie's own rule for the models a window counts (`Limit.applies`, `idSet`): a `word` in the model's id, the ids in `models`,
+ * or every id but those in `notModels`; an id a plugin lists at a context size (`<id>@<size>`) is that model. A name the gateway
+ * prefixes with its provider (`<provider>/<id>`) is that id too.
+ */
+function scopeBinds({ word, models, notModels }, names) {
+  const forms = names.flatMap((n) => {
+    const low = String(n).toLowerCase();
+    return [low, low.slice(low.indexOf("/") + 1)];
+  });
+  if (word && !forms.some((f) => f.includes(word))) return false;
+  const listed = models || notModels;
+  if (!listed) return true;
+  const ids = listed.map((id) => String(id).toLowerCase());
+  const bare = (id) => (id.lastIndexOf("@") > 0 ? id.slice(0, id.lastIndexOf("@")) : id);
+  const has = forms.some((f) => ids.includes(f) || (bare(f) === f ? ids.some((id) => bare(id) === f) : ids.includes(bare(f))));
+  return models ? has : !has;
+}
 
 /** Does work on a model known by several names draw a window scoped by `sources` (specs and/or readings)? */
 export function bindsAny(names, ...sources) {
@@ -49,6 +68,9 @@ export function bindsAny(names, ...sources) {
   if (named.length === 0) return true;
   const declared = sources.filter(declaresScope);
   if (declared.length === 0) return true;
+  // What the reading itself states of its window outranks the plan template's tags.
+  const stated = declared.filter((source) => source.scope);
+  if (stated.length > 0) return stated.some((source) => scopeBinds(source.scope, named));
   const sourceBinds = (source) => {
     const include = tagsOf(source.models);
     const exclude = tagsOf(source.models_except);
@@ -64,7 +86,7 @@ export function bindsAny(names, ...sources) {
  * One window's reading (`usage_reading.window_state`): what is used and left, and the reset. Only a current reading whose reset
  * is still ahead says what is left before it.
  */
-export function windowReading({ id, used = null, resetMs = null, rateLimited = false, models = null }, now, current = true) {
+export function windowReading({ id, used = null, resetMs = null, rateLimited = false, models = null, scope = null }, now, current = true) {
   const passed = resetMs === null ? null : resetMs <= now;
   const left = used === null ? null : 100 - used;
   return {
@@ -77,6 +99,7 @@ export function windowReading({ id, used = null, resetMs = null, rateLimited = f
     remaining_pct_before_reset: passed === false && current ? left : null,
     ...(rateLimited && passed === false ? { rate_limited: true } : {}),
     ...(models ? { models } : {}),
+    ...(scope ? { scope } : {}),
   };
 }
 

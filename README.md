@@ -24,7 +24,7 @@ Magpie's own rules see a model name and pool state, not the task. This plugin re
 - **Two modes.** Mode A is gateway middleware, on by default: synchronous, no network, so it routes a request that carries its own `body.profile`. Mode B is a decision provider for Magpie's Routing Groups, opt-in: it can call your classifier.
 - **You choose the candidates.** Routing picks only from `candidateModels`. Naming a model (a pin) is honored or refused with a code; no other model is substituted. A preset's own `modelsByProvider` list cannot refuse one: Magpie lets `onProvider` neither reject nor skip. A seat prefix (`claude/work/<model>`) decides the plugin's choice and refusal, not which seat Magpie uses ([pins](docs/reference.md#candidates-pins-and-refusals)).
 - **Quota needs a plan and reset times.** An account whose `plan` is not reported has unknown capacity, and a window with no reset time cannot be priced; either leaves it out of automatic routing ([quotas](docs/reference.md#quotas-and-accounts)).
-- **Sessions are held.** A tool loop, or a warm prompt cache, keeps the model it started on, so caches and reasoning signatures are not thrown away (`affinityMode`).
+- **Sessions are held.** A tool loop, or a warm prompt cache, keeps the model it started on while that route can still start and passes the task's hard gates, so caches and reasoning signatures are not thrown away (`affinityMode`).
 
 ### Quickstart
 
@@ -88,7 +88,7 @@ Magpie 自带的规则只看到模型名和号池状态，看不到任务。本�
 - **两种模式。** 模式 A 是网关中间件，默认开启：同步运行、没有网络，所以只路由自带 `body.profile` 的请求。模式 B 是供 Magpie 路由组使用的决策 Provider，按需开启：它可以调用你的分类模型。
 - **候选由你决定。** 路由只在 `candidateModels` 中选择。点名模型（pin）要么照办，要么带错误码拒绝，不会换成别的模型。只靠某个 preset 自己的 `modelsByProvider` 列表时无法拒绝：Magpie 的 `onProvider` 既不能拒绝也不能跳过。座位前缀（`claude/work/<model>`）决定插件选谁、拒谁，但不能决定 Magpie 实际用哪个座位（[点名](docs/reference.md#candidates-pins-and-refusals)）。
 - **配额需要 plan 和重置时间。** 没有上报 `plan` 的账号容量未知，没有重置时间的窗口无法计价；两者都会让账号不进入自动路由（[配额](docs/reference.md#quotas-and-accounts)）。
-- **会话会被保持。** 工具循环或提示缓存温热时沿用会话起初的模型，不白白丢掉缓存和推理签名（`affinityMode`）。
+- **会话会被保持。** 工具循环或提示缓存温热时，只要原路由仍能立即启动并通过任务的硬性门槛，就沿用会话起初的模型，不白白丢掉缓存和推理签名（`affinityMode`）。
 
 ### 快速开始
 

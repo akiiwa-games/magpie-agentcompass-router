@@ -520,6 +520,24 @@ export function evaluateBundle(bundle, task, ctx) {
   const taskExclude = (reason) => {
     if (!pool) result.excluded.push(reason);
   };
+  // Two kinds of exclusion a held session is judged by (`heldRouteBlock`), beside a wait: the gates of the task at hand, and
+  // what stops a launch on the account now (its state, a cooldown, its quota windows, the subscription's end).
+  const taskGates = [];
+  const launchHolds = [];
+  const gate = (reason) => {
+    taskExclude(reason);
+    if (!pool) taskGates.push(reason);
+  };
+  const hold = (reason) => {
+    exclude(reason);
+    launchHolds.push(reason);
+  };
+  // Missing data keeps a row out of automatic routing and stops no launch.
+  const dataOuts = new Set();
+  const dataOut = (reason) => {
+    exclude(reason);
+    dataOuts.add(reason);
+  };
   const shortExclude = (reason) => {
     if (pool) return;
     result.excluded.push(reason);
@@ -540,17 +558,17 @@ export function evaluateBundle(bundle, task, ctx) {
   if (bundle.discovery_unavailable) exclude(typeof bundle.discovery_unavailable === "string" ? bundle.discovery_unavailable : "model not detected by discovery for 7+ days");
   if (ctx.unavailable.has(bundle.id) || (bundle.source_id && ctx.unavailable.has(bundle.source_id))) exclude(MARKED_BY_PARENT);
   const cooling = coolingReason(bundle, ctx.launch_failures, now);
-  if (cooling) exclude(cooling);
+  if (cooling) hold(cooling);
   if (ctx.unhealthy.has(healthKey(bundle.model, fleet.models, fleet.aliases, fleet.families, fleet.providerNames)) || ctx.unhealthy.has(bundle.model)) exclude(MARKED_UNHEALTHY);
   if (task.min_context_tokens && Number(info.context_window || 128000) * 0.95 < task.min_context_tokens) {
     exclude(`context window ${info.context_window || 128000} outgrown by ${task.min_context_tokens} tokens`);
   }
   // The account's own state: signed out, plan lapsed, disabled or long-failing. Out by the account, never by this task.
   if (spec.state_excluded) {
-    exclude(spec.state_excluded);
+    hold(spec.state_excluded);
     result.account_unavailable = true;
   }
-  if (spec.prepaid_exhausted) exclude(spec.prepaid_exhausted);
+  if (spec.prepaid_exhausted) hold(spec.prepaid_exhausted);
   // Only subscription accounts join automatic routing. A checked metered (API) bundle is a last resort: explicit selection,
   // task.metered_ok, or the plan's fallback pass when no subscription can take the work. Unknown billing stays explicit only.
   const billing = (spec.billing || "unknown") === "subscription" ? null : spec.billing || "unknown";
@@ -563,15 +581,15 @@ export function evaluateBundle(bundle, task, ctx) {
   if (info.advisor_only && (!(info.advisor_for || []).includes(kind) || (task.profile || {}).access === "write")) exclude("advisor only; cannot execute");
   const accountOut = result.excluded.length > 0; // out by the account, the checkbox, a hold or billing: not by this task
   if (info.excluded_when === "local_only" && task.local_only) {
-    taskExclude("the parent marked this work local-only (it must run on this machine: in-place edits, local tools, secrets or live accounts); this worker runs remotely");
+    gate("the parent marked this work local-only (it must run on this machine: in-place edits, local tools, secrets or live accounts); this worker runs remotely");
   }
   // The classifier's other fact (`profile.needs_repo_files`): a runner on a computer of its own has the repository's files only
   // as files sent with the brief (`file_transfer`); without them it would get the brief alone (candidate_eval.py).
   else if (info.excluded_when === "local_only" && task.needs_repo_files && !task.file_transfer) {
-    taskExclude("the classifier judged this work needs the repository's files (its profile) and no files are sent with it: this worker runs remotely and would get the brief without the files");
+    gate("the classifier judged this work needs the repository's files (its profile) and no files are sent with it: this worker runs remotely and would get the brief without the files");
   }
-  if (info.excluded_when === "local_only" && task.outbound_ok === false) taskExclude("the parent disallowed outbound work; this worker runs remotely");
-  if (info.text_only && task.file_transfer) taskExclude("this text-only runner cannot transfer or apply local files");
+  if (info.excluded_when === "local_only" && task.outbound_ok === false) gate("the parent disallowed outbound work; this worker runs remotely");
+  if (info.text_only && task.file_transfer) gate("this text-only runner cannot transfer or apply local files");
   if ((task.constraint_model || task.constraint_bundle) && !pinHit) taskExclude(EXPLICIT_MODEL_CONSTRAINT);
   if (task.constraint_effort && String(scoringEffort(bundle, info) || "").toLowerCase() !== task.constraint_effort) taskExclude(EXPLICIT_EFFORT_CONSTRAINT);
 
@@ -587,7 +605,11 @@ export function evaluateBundle(bundle, task, ctx) {
   const needsImageInput = (Boolean(task.needs_visual) || (task.five_axis_demand.tool_operation || 0) >= IMAGE_INPUT_LEVEL) && !pool;
   const eff = scoringEffort(bundle, info);
   const values = fiveAxisValues(state, eff);
-  if (needsImageInput && imgInfo.status === "no") exclude(`model does not accept image input (${imgInfo.source || "public data"})`);
+  if (needsImageInput && imgInfo.status === "no") {
+    const reason = `model does not accept image input (${imgInfo.source || "public data"})`;
+    exclude(reason);
+    taskGates.push(reason);
+  }
 
   const missingTargets = (axis, level) => {
     if (level < five.demanded_level) return [];
@@ -669,6 +691,8 @@ export function evaluateBundle(bundle, task, ctx) {
     result.notes.push(`time at ${eff || "its single configuration"}: ${hours.toFixed(2)}h from ${(durBasis || {}).method} (${(durBasis || {}).source || "series"})`);
   }
   const expires = parseTime(spec.expires_at);
+  // From here on an exclusion that is not a data error is one of the launch: the subscription's end and the quota windows.
+  const beforeLaunch = result.excluded.length;
   if (expires !== null && (expires - now) / 1000 < hours * 3600) taskExclude("subscription ends before the work would finish");
 
   const worker = task.worker;
@@ -764,7 +788,7 @@ export function evaluateBundle(bundle, task, ctx) {
           result.notes.push(`data error: ${err}; dispatched because it was named${planSuffix}`);
           (result.data_errors ||= []).push(`${err}${planSuffix}`);
         } else {
-          exclude(`data error: ${err}${planSuffix} (out of automatic routing; name the model to dispatch it)`);
+          dataOut(`data error: ${err}${planSuffix} (out of automatic routing; name the model to dispatch it)`);
         }
         capacityUnpriced = true;
         continue;
@@ -898,7 +922,7 @@ export function evaluateBundle(bundle, task, ctx) {
         result.notes.push(`data error: ${err}; dispatched because it was named${planSuffix}`);
         (result.data_errors ||= []).push(`${err}${planSuffix}`);
       } else {
-        exclude(`data error: ${err}${planSuffix} (out of automatic routing; name the model to dispatch it)`);
+        dataOut(`data error: ${err}${planSuffix} (out of automatic routing; name the model to dispatch it)`);
       }
     }
     if (meteredUsdUncapped(spec)) {
@@ -915,7 +939,7 @@ export function evaluateBundle(bundle, task, ctx) {
         result.notes.push(`data error: ${err}; dispatched because it was named`);
         (result.data_errors ||= []).push(err);
       } else {
-        exclude(`data error: ${err} (out of automatic routing; name the model to dispatch it)`);
+        dataOut(`data error: ${err} (out of automatic routing; name the model to dispatch it)`);
       }
     }
     result._five_window_states = windowStates;
@@ -982,6 +1006,9 @@ export function evaluateBundle(bundle, task, ctx) {
       }
     }
   }
+  launchHolds.push(...result.excluded.slice(beforeLaunch).filter((reason) => !dataOuts.has(reason)));
+  if (launchHolds.length > 0) result.launch_holds = launchHolds;
+  if (taskGates.length > 0) result.task_gates = taskGates;
   if (Object.keys(fullShort).length > 0) result.full_capacity_short = fullShort;
   if (Object.keys(pastFull).length > 0) {
     result.capacity_warning = fullCapacityWarning(bundle.account, model, pastFull);

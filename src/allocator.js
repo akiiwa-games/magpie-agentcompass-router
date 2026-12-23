@@ -56,7 +56,7 @@ import {
   pinMatchesIdentity,
   whenFailure,
 } from "./candidate-eval.js";
-import { GATEWAY_ACCOUNT, attachDisabledEfforts, buildFleet, effortRows, entryModel, expandBundles } from "./fleet.js";
+import { GATEWAY_ACCOUNT, attachDisabledEfforts, buildFleet, effortRows, entryModel, expandBundles, withoutUnconstrainingTag } from "./fleet.js";
 
 const EFFORT_NOT_PINNED = EXPLICIT_EFFORT_CONSTRAINT;
 export { MARKED_UNHEALTHY, EXPLICIT_MODEL_CONSTRAINT };
@@ -243,7 +243,8 @@ export function rankCandidates(profileInput, options = {}) {
   // Rows their `when` keeps out never compete, but a blocked route still says why.
   const outOfScope = [];
   for (const [id, b] of Object.entries(all)) {
-    const failure = whenFailure(b, task);
+    // `held`: a route already running is judged by its own quota and gates, never dropped unread by a `when` of the pool.
+    const failure = options.held ? null : whenFailure(b, task);
     if (failure === null) ctx.bundles[id] = b;
     else outOfScope.push({ bundle: b, failure });
   }
@@ -366,17 +367,24 @@ export function pinOptionsOf(options = {}) {
 }
 
 /**
- * The pins of several sources, later ones winning field by field: plugin options, then a request's own. Without this a
- * request's `pinned_model` would lose to a plugin's `constraintModel`, whichever spelling `rankCandidates` reads first.
+ * The pins of the host's options and then of a request's own, later ones winning field by field. Without this a request's
+ * `pinned_model` would lose to a plugin's `constraintModel`, whichever spelling `rankCandidates` reads first. A bundle the
+ * host's options name (`constraintBundle`, `pinnedBundle`) is `pinnedBundle`, the only one that may run; a request's
+ * `pinned_bundle` is `preferredBundle`, chosen if it can run (`taskWrapperOf`), and its `constraint_bundle` is as hard as
+ * the host's, as `rankCandidates` reads a task wrapper.
  */
-export function mergePinOptions(...sources) {
+export function mergePinOptions(host, ...requests) {
   const merged = {};
-  for (const source of sources) {
+  for (const source of [host, ...requests]) {
     if (!source || typeof source !== "object") continue;
     const c = source.constraints && typeof source.constraints === "object" ? source.constraints : {};
     const model = firstGiven(source.constraintModel, source.constraint_model, source.pinnedModel, source.pinned_model, c.model);
     const effort = source.constraintEffort || source.constraint_effort || source.pinnedEffort || source.pinned_effort || c.effort;
-    const bundle = firstGiven(source.pinnedBundle, source.pinned_bundle, source.constraintBundle, source.constraint_bundle, c.bundle);
+    const bundle =
+      source === host
+        ? firstGiven(source.pinnedBundle, source.pinned_bundle, source.constraintBundle, source.constraint_bundle, c.bundle)
+        : firstGiven(source.constraintBundle, source.constraint_bundle, c.bundle);
+    const preferred = source === host ? undefined : firstGiven(source.pinnedBundle, source.pinned_bundle);
     if (model !== undefined) {
       merged.constraintModel = model;
       // A later `model:effort` replaces an earlier effort rather than contradicting it. A malformed one is refused when routed.
@@ -384,8 +392,49 @@ export function mergePinOptions(...sources) {
     }
     if (effort) merged.constraintEffort = effort;
     if (bundle !== undefined) merged.pinnedBundle = bundle;
+    if (preferred !== undefined) merged.preferredBundle = preferred;
   }
   return merged;
+}
+
+/**
+ * What a request's task says to the ranking beside its profile and pins: its `needs` (`file_transfer`, ...), the wait it
+ * allows (`can_wait_hours`) and the bundle it prefers. The ranking takes it as a wrapper around the profile.
+ */
+export function taskWrapperOf(task, pins = {}) {
+  const wrapper = {};
+  if (task?.needs && typeof task.needs === "object" && !Array.isArray(task.needs)) wrapper.needs = task.needs;
+  if (Number(task?.can_wait_hours) > 0) wrapper.can_wait_hours = Number(task.can_wait_hours);
+  if (pinGiven(pins.preferredBundle)) wrapper.pinned_bundle = pins.preferredBundle;
+  return wrapper;
+}
+
+/** Whether nothing may move the route's effort: a pin fixes it, or the route is the bundle the request's task asked for. */
+export function effortFixed(pins, decision) {
+  return pinsFixEffort(pins) || (pinGiven(pins?.preferredBundle) && decision?.bundle?.id === pins.preferredBundle);
+}
+
+/**
+ * A decision as the gateway may act on it. The gateway has no scheduler and cannot wait, so a choice that starts only after a
+ * window resets (`wait_for`, inside `can_wait_hours` or past it) is not sent: the request is refused with `wait_for`, and the
+ * caller asks again. `selectBestRoute` itself answers the plan, `ok` with its `wait_for`.
+ */
+export function gatewayDecision(decision) {
+  if (!decision?.ok || !decision.wait_for) return decision;
+  return {
+    ...decision,
+    ok: false,
+    blocked: true,
+    error: "wait_required",
+    refusal: "wait_required: the route chosen for this request cannot start yet",
+    targetModel: null,
+    canonicalModel: null,
+    modelWithEffort: null,
+    bundle: null,
+    selectedAccount: null,
+    quota: null,
+    warnings: [`${decision.targetModel} starts in ${decision.wait_for.hours}h; a gateway request cannot wait for it`, ...(decision.warnings || [])],
+  };
 }
 
 /**
@@ -446,8 +495,9 @@ function pinPoolOf(options) {
 export function pinKeepsHold(pins, held, options = {}) {
   const model = pins?.constraintModel;
   const bundle = pins?.pinnedBundle;
+  const preferred = pins?.preferredBundle;
   const effortPin = typeof pins?.constraintEffort === "string" && pyStrip(pins.constraintEffort) ? pyStrip(pins.constraintEffort).toLowerCase() : null;
-  if (!pinGiven(model) && !pinGiven(bundle) && !effortPin) return true;
+  if (!pinGiven(model) && !pinGiven(bundle) && !pinGiven(preferred) && !effortPin) return true;
   if (pinGiven(model) && modelPinProblem(model) !== null) return false;
   if (pinGiven(bundle) && modelPinProblem(bundle) !== null) return false;
   const effort = effortPin || (pinGiven(model) ? splitPinModelAndEffort(pyStrip(model)).effortPart : null);
@@ -461,7 +511,52 @@ export function pinKeepsHold(pins, held, options = {}) {
   const heldIds = new Set((atEffort.length > 0 ? atEffort : onModel).map((b) => b.id));
   if (pinGiven(bundle) && !heldIds.has(bundle) && bundle !== held?.pinnedBundle) return false;
   if (pinGiven(model) && !pinMatchingBundles(model, pool, fleet).some((b) => heldIds.has(b.id))) return false;
+  // A bundle the task prefers ends a hold on another one only when it can start now: otherwise the preference is moot.
+  if (pinGiven(preferred) && !heldIds.has(preferred) && preferred !== held?.pinnedBundle) {
+    const rows = heldRanking(pins, held, options)?.allCandidates || [];
+    const wanted = candidateForBundle(rows, preferred);
+    if (wanted && wanted.excluded.length === 0 && !wanted.available_in_hours) return false;
+  }
+  if (!pinGiven(model) && !pinGiven(bundle) && !effortPin) return true;
   return heldRouteRuns(pins, held, heldModel, options);
+}
+
+/**
+ * The ranking a held route is judged by: the current task where the request gave a profile (`options.current`: the wrapper
+ * `{ profile, needs, ... }`), else the session's own profile with the request's task fields. Nothing may wait in it.
+ */
+function heldRanking(pins, held, options) {
+  const current = options.current || {};
+  const task = { ...current, profile: current.profile || held?.profile, can_wait_hours: 0 };
+  // With no profile there is no task to rank (`rankCandidates` answers an empty ranking), so nothing is held.
+  try {
+    return rankCandidates(task, { ...options, ...pins });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why a held route (`{ model, effort, profile }`) may not take this turn, or `null`: `"quota_exhausted"` when no row of its
+ * model at its effort can launch now (the eligibility a fresh ranking applies, pool member by member, with no wait), and, for
+ * a request that gave a profile, `"task_gate"` when the current task's gates (`needs_repo_files`, `local_only`, image input)
+ * keep every such row out. A route that is only dearer now, or scores lower, stays held. A model the pool has no row of is
+ * not this check's to judge (`gone`).
+ */
+export function heldRouteBlock(pins, held, options = {}) {
+  const heldModel = lc(pyStrip(typeof held?.model === "string" ? held.model : ""));
+  // Eligibility is each row's own, so only the held model's entries are read: a hold costs no ranking of the whole pool.
+  const own = (options.candidateModels || []).filter((entry) => lc(candidateModelName(withoutUnconstrainingTag(entryModel(entry)))) === heldModel);
+  const result = heldRanking(pins, held, { ...options, ...(own.length > 0 ? { candidateModels: own } : {}), held: true });
+  if (!result) return "task_gate";
+  const onModel = result.allCandidates.filter((c) => lc(c.model || "") === heldModel);
+  const atEffort = onModel.filter((c) => lc(c.effort || "high") === lc(held?.effort || "high"));
+  const rows = atEffort.length > 0 ? atEffort : onModel;
+  if (rows.length === 0) return null;
+  const gated = (c) => Boolean(options.current?.profile) && (c.task_gates || []).length > 0;
+  const waits = (c) => (c.launch_holds || []).length > 0 || c.available_in_hours > 0;
+  if (rows.some((c) => !gated(c) && !waits(c))) return null;
+  return rows.every(gated) ? "task_gate" : "quota_exhausted";
 }
 
 /**
@@ -470,13 +565,8 @@ export function pinKeepsHold(pins, held, options = {}) {
  * sent at the nominal "high", and a bare row of a pinned model runs at the effort the pin names), or the pinned bundle.
  */
 function heldRouteRuns(pins, held, heldModel, options) {
-  // With no profile there is no task to rank (`rankCandidates` answers an empty ranking), so nothing is held.
-  let result;
-  try {
-    result = rankCandidates({ profile: held?.profile }, { ...options, ...pins });
-  } catch {
-    return false;
-  }
+  const result = heldRanking(pins, held, options);
+  if (!result) return false;
   const heldEffort = lc(held.effort || "high");
   return (result.ranking || []).some((c) =>
     (pinGiven(pins?.pinnedBundle) && c.id === pins.pinnedBundle) || (lc(c.model || "") === heldModel && lc(c.effort || "high") === heldEffort));
@@ -778,6 +868,14 @@ export function blockedRefusal(blocked) {
   return blocked.refusal || `${blocked.error || "no_route"}: this request could not be routed`;
 }
 
+/**
+ * The refusal as a 503 body, which has no field for a wait: it ends with `wait_for`, hours only (the account and window are the
+ * operator's to know).
+ */
+export function refusalWithWait(blocked) {
+  return `${blockedRefusal(blocked)}${blocked.wait_for ? `; wait_for=${JSON.stringify({ hours: blocked.wait_for.hours })}` : ""}`;
+}
+
 const PIN_REFUSALS = ["pin_not_in_pool", "model_unhealthy", "pin_unavailable"];
 
 /** A refusal for any holder of a gateway key: whether a pinned name is in the pool or healthy is the operator's to know. */
@@ -785,9 +883,12 @@ export function refusalSummary(blocked) {
   const refusal = blockedRefusal(blocked);
   const colon = refusal.indexOf(": ");
   const code = refusal.slice(0, colon);
-  return PIN_REFUSALS.includes(code)
-    ? { code: "pin_unavailable", message: "the pinned model cannot serve this request" }
-    : { code, message: refusal.slice(colon + 2) };
+  return {
+    ...(PIN_REFUSALS.includes(code)
+      ? { code: "pin_unavailable", message: "the pinned model cannot serve this request" }
+      : { code, message: refusal.slice(colon + 2) }),
+    ...(blocked.wait_for ? { wait_for: { hours: blocked.wait_for.hours } } : {}),
+  };
 }
 
 /** The quota the selected candidate draws on: its account and the window that prices it, or `null` when nothing is priced. */
