@@ -35,13 +35,14 @@ import {
   pinGiven,
   pyStrip,
   splitEffortSuffix,
+  pyRound,
 } from "./catalog.js";
 import { WORK_KINDS, unroutedDecision } from "./profiler-core.js";
 import { FIVE_AXES } from "./axis-scores.js";
 import { EFFORTS } from "./user-scores.js";
 import { listQuotaAccounts, normalizeQuotaSnapshot } from "./quota.js";
 import { InvalidCallerProfile, normalizeTask } from "./task-intake.js";
-import { candidateForBundle, rank } from "./candidate-ranking.js";
+import { candidateForBundle, compareOrder, rank } from "./candidate-ranking.js";
 import {
   EXPLICIT_EFFORT_CONSTRAINT,
   EXPLICIT_MODEL_CONSTRAINT,
@@ -218,7 +219,7 @@ export function rankCandidates(profileInput, options = {}) {
   }
   let result = rank(task, ctx);
   // Metered last resort: only when no subscription bundle is eligible, re-rank with checked metered bundles admitted.
-  if (result.eligible.length === 0 && result.candidates.some((c) => c.excluded.length === 1 && c.excluded[0] === METERED_LAST_RESORT)) {
+  if (result.eligible.length === 0 && result.candidates.some((c) => c.excluded.length > 0 && c.excluded.every((r) => r === METERED_LAST_RESORT))) {
     task.metered_fallback = true;
     ctx.bundles = Object.fromEntries(Object.entries(ctx.bundles).filter(([id]) => id in all));
     result = rank(task, ctx);
@@ -233,15 +234,20 @@ export function rankCandidates(profileInput, options = {}) {
     c.canonicalModel = canonicalOf(c.bundle.model, fleet);
   };
   candidates.forEach(decorate);
-  // A gateway cannot wait for a window to renew: a candidate that can start only after its reset leaves the ranking unless the
-  // caller allows the wait, and says so.
+  // A gateway cannot wait for a window to renew, and a candidate that can start only after its reset is a wait, not an exclusion:
+  // it starts now only when `can_wait_hours` allows the wait. Within it, candidates compete by the order. When nothing eligible can
+  // start within it, the plan defers to the candidate that can start soonest (equal waits broken by the order), never to a higher
+  // score days away and never to another model when one was named; the caller asks again once that window resets.
   const canWait = task.can_wait_hours;
   const ranking = eligible.filter((c) => (c.available_in_hours || 0) <= canWait);
-  for (const c of eligible) {
-    if ((c.available_in_hours || 0) > canWait) c.excluded.push(`can start only after its window resets in ${c.available_in_hours.toFixed(1)}h`);
-  }
+  const pool = ranking.length > 0 ? ranking : [...eligible].sort((a, b) => pyRound(a.available_in_hours || 0, 4) - pyRound(b.available_in_hours || 0, 4) || compareOrder(a, b));
   for (const c of candidates) c.eligible = c.excluded.length === 0;
-  const pinnedCand = task.pinned_bundle ? candidateForBundle(ranking, task.pinned_bundle) : null;
+  const pinnedCand = task.pinned_bundle ? candidateForBundle(pool, task.pinned_bundle) : null;
+  const top = pinnedCand || pool[0] || null;
+  const deferred = ranking.length === 0 && top ? top : null;
+  const waitFor = deferred
+    ? { bundle: deferred.id, account: deferred.bundle.account, window: deferred.waiting_on ?? null, hours: advisedHours(deferred.available_in_hours) }
+    : null;
   const outRows = outOfScope.map(({ bundle, failure }) => ({
     id: bundle.id,
     model: bundle.model,
@@ -268,7 +274,9 @@ export function rankCandidates(profileInput, options = {}) {
       profile: task.profile,
     },
     pin: { model: pinGiven(pins.model) ? pins.model : null, effort: pins.effort || null, bundle: task.pinned_bundle || task.constraint_bundle || null },
-    selected: pinnedCand || ranking[0] || null,
+    selected: ranking.length > 0 ? top : null,
+    wait_for: waitFor,
+    can_wait_hours: canWait,
     ranking,
     allCandidates: [...candidates, ...outRows],
     system,
@@ -647,18 +655,31 @@ export function logRouteWarnings(warnings) {
   }
 }
 
+/** What holds a candidate back: its exclusions, and the wait of a window it must renew first when the caller does not allow that wait. */
+function holdsOf(candidate, canWait) {
+  const waiting = (candidate.available_in_hours || 0) > (canWait || 0);
+  return waiting ? [...candidate.excluded, ...Object.values(candidate.wait_reasons || {})] : candidate.excluded;
+}
+
+/** A wait the caller is told to wait or to allow: `hours` rounded up to a tenth, so that waiting that long finds the window reset. */
+export function advisedHours(hours) {
+  let advised = Math.ceil(hours * 10) / 10;
+  while (advised < hours) advised += 0.1;
+  return Math.round(advised * 10) / 10;
+}
+
 /**
  * Why a pinned choice came back blocked (`warnings` of the decision).
  */
 function blockedWarnings(result) {
   const label = pinLabel(result.pin);
   if (!label) {
-    const reasons = [...new Set(result.allCandidates.flatMap((c) => c.excluded.map((reason) => excludedLine(c, reason))))];
+    const reasons = [...new Set(result.allCandidates.flatMap((c) => holdsOf(c, result.can_wait_hours).map((reason) => excludedLine(c, reason))))];
     return [`no candidate is available${reasons.length > 0 ? `: ${reasons.join("; ")}` : ""}`];
   }
   const matching = rowsThePinNames(result);
   if (matching.length === 0) return [`${label} is not among the candidates`];
-  const reasons = [...new Set(matching.flatMap((c) => c.excluded))];
+  const reasons = [...new Set(matching.flatMap((c) => holdsOf(c, result.can_wait_hours)))];
   return [`${label} is unavailable: ${reasons.join("; ")}`];
 }
 
@@ -786,7 +807,8 @@ export function selectBestRoute(taskOrProfile, options = {}) {
     difficulty: result.task.difficulty,
     axisDemand: result.task.axis_demand,
     warnings,
-    excluded: result.allCandidates.flatMap((c) => c.excluded.map((reason) => excludedLine(c, reason))),
+    excluded: result.allCandidates.flatMap((c) => holdsOf(c, result.can_wait_hours).map((reason) => excludedLine(c, reason))),
+    ...(result.wait_for ? { wait_for: result.wait_for } : {}),
     ...(result.accounts ? { accounts: result.accounts } : {}),
     score: top ? top.score : null,
     components: top ? top.components : null,

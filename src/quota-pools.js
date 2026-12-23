@@ -1,12 +1,11 @@
 /**
- * Quota windows and pools (`quota_pools.py`, `window_scope.py`): which windows a bundle draws, their state, and the refusals
- * they raise. Times are epoch milliseconds. Not carried: in-flight dispatch reservations, cadence windows and confirmed
- * exhaustion latches (they read the worker launcher's own records, which the gateway does not have).
+ * Quota windows and pools (`quota_pools.py`, `window_scope.py`): which windows a bundle draws, their state, how a pool's members
+ * pool into one window and split a work over them, and the refusals they raise. Times are epoch milliseconds. Not carried:
+ * in-flight dispatch reservations, cadence windows, confirmed exhaustion latches and turn holds (they read the worker
+ * launcher's own records, which the gateway does not have).
  *
  * Pure ES2022 module with zero external or Node-only dependencies (Bun and Magpie's `moejs`).
  */
-
-import { capacityUsd } from "./quota-economy.js";
 
 const INF = Number.POSITIVE_INFINITY;
 const HOUR_MS = 3600000;
@@ -23,6 +22,12 @@ export function parseTime(value) {
 }
 
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+/** API-priced dollars one full window allows (the account's `capacity_usd`), or null when unknown. */
+export function capacityUsd(spec, wid) {
+  const value = ((spec && spec.capacity_usd) || {})[wid];
+  return value ? Number(value) : null;
+}
 
 // ---------------------------------------------------------------------------- window scope
 
@@ -130,12 +135,6 @@ export function shortWindowLimits(spec, wid, policy, now) {
   ];
 }
 
-/** How many accounts a window reading pools (a Magpie pool reports `accounts: N`); 1 for a single account. */
-export function poolSize(observed) {
-  const count = (observed || {}).accounts;
-  return Number.isInteger(count) && count > 1 ? count : 1;
-}
-
 /** A dollar account with no budget has no window and is not excluded for exhaustion; it stays a metered last resort. */
 export function meteredUsdUncapped(spec) {
   if (!spec || typeof spec !== "object" || spec.backend_kind !== "metered_usd") return false;
@@ -150,8 +149,97 @@ export function windowIsShort(wspec, policy) {
   return hours !== null && hours !== undefined && hours !== INF && hours < policy.short_window_hours;
 }
 
+// ---------------------------------------------------------------------------- pools: members, pooled windows, shares
+
+/**
+ * A pool's window from its members' own states (each `windowState` of one account's window: each member is priced and gated on
+ * its own window). A member whose state is not known is out (no capacity, no share). The pool's full capacity and what is left
+ * are the known members' sums, in percent of one account; its reset is the next partial refill, the soonest reset of a known
+ * member that has spent some (else the soonest); it is stale when a known member is, unstarted when every known member is.
+ */
+export function poolRow(base, members) {
+  const known = members.filter((m) => m.known);
+  const row = { ...base, members, known: known.length > 0 };
+  if (known.length === 0) return row;
+  const spent = known.filter((m) => m.remaining < (m.full ?? 100.0));
+  const first = (spent.length > 0 ? spent : known).reduce((a, b) => (b.reset_hours < a.reset_hours ? b : a));
+  const expiry = first.expiry_hours ?? null;
+  Object.assign(row, {
+    full: known.reduce((s, m) => s + (m.full ?? 100.0), 0),
+    remaining: known.reduce((s, m) => s + m.remaining, 0),
+    target_remaining: known.reduce((s, m) => s + m.target_remaining, 0),
+    reset_hours: first.reset_hours,
+    end_hours: expiry === null ? first.reset_hours : Math.min(first.reset_hours, expiry),
+    expiry_hours: expiry,
+    reset_at: first.reset_at === undefined ? null : first.reset_at,
+    stale: Boolean(base.stale) || known.some((m) => m.stale),
+  });
+  delete row.unstarted;
+  if (known.every((m) => m.unstarted)) row.unstarted = true;
+  for (const k of ["natural_reset_hours", "expected_reset_at"]) {
+    delete row[k];
+    if (k in first) row[k] = first[k];
+  }
+  return row;
+}
+
+/**
+ * `[[member, share of the work]]`: the one split of a pool's work over its members, read by the price, the need, the gates and
+ * the in-flight reservations alike. The gateway's choice among members is taken as balanced, by room: equal shares among the
+ * known members, none given more than its room (what it has left, in percent of one account); what a member cannot hold goes
+ * to the others in equal parts. Work beyond every member's room is split evenly over all known members. `amount` is the work in
+ * percent of one account; null (or 0) is the limit of a small work: equal shares among the members with quota left, or among all
+ * known ones when none has. A member whose state is not known takes no share.
+ */
+export function shares(state, amount = null) {
+  let known = (state.members || []).filter((m) => m.known);
+  known = known.filter((m) => !m.held).length > 0 ? known.filter((m) => !m.held) : known;
+  if (known.length === 0) return [];
+  if (amount === null || amount === undefined || amount <= 1e-12) {
+    const withRoom = known.filter((m) => m.remaining > 1e-9);
+    const serving = withRoom.length > 0 ? withRoom : known;
+    return serving.map((m) => [m, 1.0 / serving.length]);
+  }
+  const taken = known.map(() => 0.0);
+  let left = Number(amount);
+  while (left > 1e-12) {
+    const open = known.map((_, i) => i).filter((i) => known[i].remaining - taken[i] > 1e-12);
+    if (open.length === 0) break;
+    const part = left / open.length;
+    for (const i of open) {
+      const take = Math.min(part, known[i].remaining - taken[i]);
+      taken[i] += take;
+      left -= take;
+    }
+  }
+  if (left > 1e-12) for (let i = 0; i < taken.length; i++) taken[i] += left / known.length;
+  return known.map((m, i) => [m, taken[i] / amount]).filter((_, i) => taken[i] > 0);
+}
+
+/**
+ * Hours of the work that fall before a window's reset, `horizon(state)` for one account's window. For a pool each member's share
+ * of the work runs to its own reset, so the pool's hours before reset are the members' horizons weighted by their shares.
+ */
+export function hoursBefore(state, horizon, amount = null) {
+  if (!state.members || state.members.length === 0) return horizon(state);
+  const split = shares(state, amount);
+  return split.length > 0 ? split.reduce((s, [m, share]) => s + share * horizon(m), 0) : horizon(state);
+}
+
+// ---------------------------------------------------------------------------- window state
+
 /** Remaining capacity, time to the end of the allowance and how sure we are. */
 export function windowState(wid, spec, observed, accountSpec, now, shortHours, accountStale = false, expectedResetAt = null) {
+  if (observed && Array.isArray(observed.members)) {
+    // A pool: each member on its own window, then pooled (poolRow).
+    const members = observed.members.map((m) => ({
+      ...windowState(wid, spec, m, accountSpec, now, shortHours, accountStale, expectedResetAt),
+      label: m.label ?? null,
+      position: m.position ?? null,
+    }));
+    const hours = spec.hours === undefined ? null : spec.hours;
+    return poolRow({ id: wid, hours, stale: Boolean(accountStale), short: hours !== null && hours !== INF && hours < shortHours }, members);
+  }
   const hours = spec.hours;
   const starter = hours === null || hours === undefined || hours === INF;
   const expires = parseTime(accountSpec.expires_at);
@@ -165,7 +253,7 @@ export function windowState(wid, spec, observed, accountSpec, now, shortHours, a
   if (starter) {
     const cap = capacityUsd(accountSpec, wid);
     if (cap === null || cap <= 0) return row;
-    const full = 100.0 * poolSize(observed);
+    const full = 100.0;
     row.full = full;
     let remaining = (observed || {}).remaining_pct_before_reset;
     if (remaining === null || remaining === undefined) remaining = (observed || {}).observed_remaining_pct;
@@ -187,8 +275,9 @@ export function windowState(wid, spec, observed, accountSpec, now, shortHours, a
     return row;
   }
   if (observed === null || observed === undefined || hours === null || hours === undefined) return row;
-  // Percentages are of one account's allowance; a pool of N accounts holds N x 100 when full.
-  const full = (row.full = 100.0 * poolSize(observed));
+  // Percentages are of one account's allowance; a pool is its members' windows, each one account's (poolRow).
+  const full = 100.0;
+  row.full = full;
   let remaining = observed.remaining_pct_before_reset;
   if (remaining === null || remaining === undefined) {
     remaining = observed.observed_remaining_pct;
@@ -197,19 +286,20 @@ export function windowState(wid, spec, observed, accountSpec, now, shortHours, a
   let seconds = observed.seconds_until_reset;
   const naturalReset = parseTime(observed.resets_at);
   if ((seconds === null || seconds === undefined) && naturalReset !== null) seconds = (naturalReset - now) / 1000;
-  if (row.short && remaining === 100 && (seconds === null || seconds === undefined) && (observed.resets_at === null || observed.resets_at === undefined)) {
-    // An unstarted rolling short window (used_pct == 0, resets_at == null) has full 5h capacity ready.
+  const startsOnFirstUse = row.short || accountSpec.family === "antigravity" || Boolean(spec.starts_on_first_use);
+  if (startsOnFirstUse && remaining === 100 && (seconds === null || seconds === undefined) && (observed.resets_at === null || observed.resets_at === undefined)) {
+    // An unstarted rolling window (used_pct == 0, resets_at == null) has full window capacity ready once its observation passed.
     seconds = hours * 3600;
-    row.stale = Boolean(accountStale);
+    row.stale = false;
     row.unstarted = true;
-  } else if ((row.short || accountSpec.family === "antigravity" || spec.starts_on_first_use) && remaining === 100) {
+  } else if (startsOnFirstUse && remaining === 100) {
     row.unstarted = true;
   }
   const expectedHours = expectedResetAt !== null && expectedResetAt > now ? (expectedResetAt - now) / HOUR_MS : null;
-  if (expectedHours !== null) {
-    row.natural_reset_hours = seconds !== null && seconds !== undefined ? seconds / 3600 : hours;
+  if (expectedHours !== null && seconds !== null && seconds !== undefined) {
+    row.natural_reset_hours = seconds / 3600;
     row.expected_reset_at = new Date(expectedResetAt).toISOString();
-    seconds = seconds !== null && seconds !== undefined ? Math.min(seconds, expectedHours * 3600) : expectedHours * 3600;
+    seconds = Math.min(seconds, expectedHours * 3600);
   }
   if (remaining === null || remaining === undefined || seconds === null || seconds === undefined) return row;
   let endHours = seconds / 3600;
@@ -227,23 +317,53 @@ export function windowState(wid, spec, observed, accountSpec, now, shortHours, a
   return row;
 }
 
-/** The same allowance once it renews, assuming a full renewal. null when the plan ends first. */
-export function afterReset(state, hours) {
+/**
+ * The same allowance once it renews: in full. `startHours` anchors the candidate's start when another window defers past this
+ * window's reset. null when no reset was observed, the reading is stale or predicted, or the plan ends first. A pool renews
+ * member by member (`afterResetPool`); `holds` is the caller's test of a renewed state (does it hold the work): the first renewal
+ * that gives quota back and holds the work is the answer, else the last.
+ */
+export function afterReset(state, hours, { startHours = null, holds = null } = {}) {
+  if (state.members && state.members.length > 0) return afterResetPool(state, hours, startHours, holds);
   const wait = state.reset_hours;
+  if (state.unstarted) return null; // an unstarted rolling window has no observed reset timestamp
   if (state.expected_reset_at && wait < (state.natural_reset_hours ?? wait)) return null; // a prediction never authorizes an imagined refill
-  if (wait <= 0 || state.stale) return null;
+  if (wait <= 0 || wait === INF || state.stale) return null;
+  const at = startHours === null ? wait : Math.max(wait, Number(startHours));
   const expiry = state.expiry_hours;
-  const left = expiry === null || expiry === undefined ? null : expiry - wait;
+  const left = expiry === null || expiry === undefined ? null : expiry - at;
   if (left !== null && left <= 0) return null;
   const end = left === null ? state.hours : Math.min(state.hours, left);
   const full = state.full ?? 100.0;
-  return {
+  const renewed = {
     ...state,
     remaining: full,
-    reset_hours: wait + state.hours,
+    reset_hours: at + state.hours,
     end_hours: end,
     target_remaining: full * Math.min(1.0, end / state.hours),
-    deferred_hours: wait,
+    deferred_hours: at,
     expiry_hours: left,
   };
+  delete renewed.held;
+  return renewed;
+}
+
+function afterResetPool(state, hours, startHours, holds) {
+  const renewals = new Map();
+  for (const m of state.members) if (m.known) renewals.set(m.position, afterReset(m, hours, { startHours }));
+  const base = {};
+  for (const k of ["id", "hours", "short"]) if (k in state) base[k] = state[k];
+  let last = null;
+  const instants = [...new Set([...renewals.values()].filter((r) => r !== null).map((r) => r.deferred_hours))].sort((a, b) => a - b);
+  for (const at of instants) {
+    const members = state.members.map((m) => {
+      const r = m.known ? renewals.get(m.position) : null;
+      if (r !== null && r !== undefined && r.deferred_hours <= at) return { ...r, label: m.label, position: m.position };
+      if (m.known) return { ...m, start_offset_hours: at };
+      return m;
+    });
+    last = { ...poolRow({ ...base, stale: false }, members), deferred_hours: at };
+    if (last.remaining > state.remaining + 1e-9 && (holds === null || holds(last))) return last;
+  }
+  return last;
 }

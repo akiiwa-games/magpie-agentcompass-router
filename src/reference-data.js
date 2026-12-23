@@ -290,6 +290,21 @@ export const FIVE_AXIS_ANCHOR = {
       continuity: 1.1574,
     },
   },
+  usd_per_hour: 29.4,
+};
+
+export const FIVE_AXIS_QUOTA_WEIGHTS = {
+  antigravity: {
+    "gemini-4-carbon": { "gemini-5h": 3, "gemini-weekly": 3 },
+    "gemini-4-neon": { "gemini-5h": 1, "gemini-weekly": 1 },
+    "gemini-4-hydrogen-high": { "gemini-5h": 1, "gemini-weekly": 1 },
+  },
+  claude: {
+    "claude-opus-5-5": { "*": 0.6 },
+  },
+  codex: {
+    "gpt-6.3-astra": { "*": 0.3333 },
+  },
 };
 
 export const FIVE_AXIS_EFFORT_READINGS = { default: "high" };

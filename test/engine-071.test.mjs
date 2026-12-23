@@ -644,7 +644,7 @@ test("an exhausted bundle a bare name names is passed over for another of its ro
     const prefixed = run("claude/claude-sonnet-5-5");
     assert.equal(prefixed.ok, false);
     assert.match(prefixed.refusal, /^pin_unavailable: /);
-    assert.match(prefixed.warnings.join(" "), /exhausted|below launch floor/, "the named bundle's own reason");
+    assert.match(prefixed.warnings.join(" "), /has 0% left; the work needs .* renews in/, "the named bundle's own reason: its wait");
   }
 });
 

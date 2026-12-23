@@ -27,7 +27,7 @@ import {
   resolveListed,
   splitEffortSuffix,
 } from "./catalog.js";
-import { PLAN_CAPACITY } from "./reference-data.js";
+import { FIVE_AXIS_QUOTA_WEIGHTS, PLAN_CAPACITY } from "./reference-data.js";
 import { canonicalWindowId, configuredPlan, planDefaults, planTable, planUnknownText } from "./plans.js";
 import { defaultScoredModels, userScoredModels } from "./axis-scores.js";
 import { EFFORTS } from "./user-scores.js";
@@ -70,6 +70,8 @@ export function accountFrom(entry, nowMs) {
   const template = planDefaults(family, plan);
   const tplWindows = (template && template.windows) || {};
   spec.plan = plan || entry.plan || null;
+  // The pinned weights of the account's own family (no quota-source redirect is read by this fleet).
+  spec.quota_weights = FIVE_AXIS_QUOTA_WEIGHTS[family] || {};
   spec.windows = JSON.parse(JSON.stringify(tplWindows));
   for (const w of entry.windows || []) {
     const wid = canonicalWindowId(w.id, tplWindows);

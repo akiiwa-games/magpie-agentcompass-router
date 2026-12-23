@@ -197,6 +197,25 @@ function modelRow(row) {
   };
 }
 
+/**
+ * `quota_weights` of the five-axis data: family -> model (or `*`) -> window -> the weight's value (metered quota dollars per
+ * list-price dollar). The cited source of each weight stays in AgentCompass; a weight is a number here.
+ */
+function quotaWeightsOf(weights) {
+  const out = {};
+  for (const [family, models] of Object.entries(weights || {})) {
+    out[family] = {};
+    for (const [model, windows] of Object.entries(models)) {
+      out[family][model] = {};
+      for (const [wid, row] of Object.entries(windows)) {
+        if (typeof row?.value !== "number" || !Number.isFinite(row.value)) throw new Error(`quota_weights ${family}/${model}/${wid} has no numeric value`);
+        out[family][model][wid] = row.value;
+      }
+    }
+  }
+  return out;
+}
+
 export function buildReferenceTables(fiveAxis, userScores, classifierCases, level3Conversion) {
   const capacity = {};
   for (const [family, plans] of Object.entries(fiveAxis.capacity || {})) {
@@ -209,9 +228,15 @@ export function buildReferenceTables(fiveAxis, userScores, classifierCases, leve
     }
   }
   const anchor = fiveAxis.anchor;
+  // quota pricing reads the anchor's list rate: the reference spend of one standard hour (axis_scores `_five_axis`).
+  const anchorRate = rowsOf(fiveAxis.models).find(([name]) => name === anchor.model)?.[1]?.usd_per_hour?.value;
+  if (typeof anchorRate !== "number" || !Number.isFinite(anchorRate) || anchorRate <= 0) {
+    throw new Error("five-axis-scores.json: quota pricing requires a positive anchor usd_per_hour");
+  }
   return {
     FIVE_AXIS_SCHEMA: fiveAxis.schema,
-    FIVE_AXIS_ANCHOR: { model: anchor.model, panel_n: anchor.panel_n, targets: anchor.targets },
+    FIVE_AXIS_ANCHOR: { model: anchor.model, panel_n: anchor.panel_n, targets: anchor.targets, usd_per_hour: anchorRate },
+    FIVE_AXIS_QUOTA_WEIGHTS: quotaWeightsOf(fiveAxis.quota_weights),
     FIVE_AXIS_EFFORT_READINGS: fiveAxis.effort_readings,
     FIVE_AXIS_EFFORT_STEPS: effortSteps(fiveAxis.effort_steps),
     FIVE_AXIS_MODELS: Object.fromEntries(rowsOf(fiveAxis.models).map(([name, row]) => [name, modelRow(row)])),
