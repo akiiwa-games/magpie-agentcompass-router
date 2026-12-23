@@ -4,7 +4,7 @@ One entry per version, newest first. What a version changes in the code is in `g
 
 ## 0.5.0 - 2026-12-23
 
-The engine is AgentCompass v0.7.24 (pinned at `74c0abc`, the `v0.7.24` tag), with that release's reference data (`npm run catalog:check` matches it). `test/routing-parity.test.mjs` and `test/overlay-parity.test.mjs` are regenerated at this pin, and `test/classifier-parity.test.mjs` compares the classifier's prompt and answer contract with AgentCompass's. What a user must know to upgrade:
+The engine is AgentCompass v0.7.24 (pinned at `74c0abc`, the `v0.7.24` tag), with that release's reference data (`npm run catalog:check` matches it). `test/routing-parity.test.mjs` and `test/overlay-parity.test.mjs` are regenerated at this pin, the new `test/quota-parity.test.mjs` compares the routes with quota readings, and `test/classifier-parity.test.mjs` compares the classifier's prompt and answer contract with AgentCompass's. What a user must know to upgrade:
 
 - **Profiles carry `needs_repo_files`** (a boolean, required). A profile without it is refused, not routed.
 - **A runner on a computer of its own** (a catalogue row with `excluded_when: local_only`) is kept off a task whose profile needs the repository's files, unless files are sent with the brief (`needs.file_transfer`).
@@ -13,7 +13,12 @@ The engine is AgentCompass v0.7.24 (pinned at `74c0abc`, the `v0.7.24` tag), wit
 - **Window weights.** A model's quota spend is scaled by the weight the reference data declares for its window (`quota_weights`, e.g. Antigravity's Gemini models); an undeclared weight is 1.
 - **Ranking order.** Equal net scores are broken by wait, then unmetered routes, then the binding window's pace slack, then completion, then list-price USD, then category level and harness place. A tie can give another route than 0.4.0 did.
 - **Continuity** is the demand-weighted mean of the demanded categories' continuity.
-- **Exports.** `capacityUsd` moved from `quota-economy.js` to `quota-pools.js`; the value-ladder and grid helpers of `quota-economy.js` are gone.
+- **Give every window its reset** (`resetsAt` or `resetHours`). A window without one was given an assumed reset and priced; it is now unread, except an unused 5-hour or Antigravity window. A passed reset was read as renewed; it now says nothing. An account whose weekly reading is unusable is out of automatic routing until it has one.
+- **A pooled window needs `members`** (each account's own `used` and reset); `accounts > 1` without them is not read.
+- **A route can carry `wait_for` and still be `ok`** (a wait inside `can_wait_hours`): start after it. New in a decision: `starts_now`, `better_if_waiting`, `named_pin_block`.
+- **`pinned_bundle` in a task wrapper is a preference**, as in AgentCompass; the `pinnedBundle` option still refuses any other row, now with the reason `explicit model constraint` (`explicit bundle constraint` is gone).
+- **Changed account readings**: an unknown Claude or Codex plan gets the `pro` / `plus` windows (their launch floor included); `expires_at` is read; an OpenCode `free` plan is a routable free allowance (it was `plan_inactive`); Grok windows are weekly with a 5% floor, and a Grok account with none is unmetered; an account whose reading came back empty is no longer excluded at once.
+- **Exports.** `capacityUsd` moved from `quota-economy.js` to `quota-pools.js`; the value-ladder and grid helpers of `quota-economy.js` are gone, as is `EXPLICIT_BUNDLE_CONSTRAINT` (`candidate-eval.js`). `normalizeWindowState` takes five arguments and a window state no longer has `endHours` or `targetRemaining`; `resetHours` is null when no reset was read, and `resetMs` and `members` are new. New: `windowReading`, `pooledReading` (`quota-pools.js`), `UNKNOWN_PLAN_PRICED_AS` (`plans.js`).
 
 ## 0.4.0 - 2026-11-19
 
