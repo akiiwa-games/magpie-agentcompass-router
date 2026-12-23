@@ -108,6 +108,7 @@ export function rank(taskIn, ctx) {
   const poolTask = {
     ...task,
     local_only: false,
+    needs_repo_files: false,
     outbound_ok: null,
     file_transfer: false,
     needs_visual: false,

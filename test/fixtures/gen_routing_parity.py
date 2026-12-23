@@ -118,8 +118,8 @@ POOLS = [
 EVERY_ROW = list(MODEL_KEYS)
 KINDS = list(task_intake.WORK_KINDS)
 BASE = {"work_kind": "code_implementation", "primary_level": 2, "secondary_kind": "none", "secondary_level": 0,
-        "access": "write", "local_only": False, "needs_visual": False, "wants_fast": False, "expected_hours": 1.0,
-        "task_count": "1"}
+        "access": "write", "needs_repo_files": False, "local_only": False, "needs_visual": False, "wants_fast": False,
+        "expected_hours": 1.0, "task_count": "1"}
 
 
 def shape(demand=None, **changes):
@@ -140,6 +140,7 @@ SHAPES = {
     "composite_gui": shape(secondary_kind="gui_control", secondary_level=2, needs_visual=True),
     "visual": shape(needs_visual=True),
     "local": shape(local_only=True),
+    "repo": shape(needs_repo_files=True),
     "fast": shape(wants_fast=True, expected_hours=0.25),
     "relaxed": shape(expected_hours=12.0),
     "multi": shape(task_count="2"),

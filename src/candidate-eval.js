@@ -515,6 +515,11 @@ export function evaluateBundle(bundle, task, ctx) {
   if (info.excluded_when === "local_only" && task.local_only) {
     taskExclude("the parent marked this work local-only (it must run on this machine: in-place edits, local tools, secrets or live accounts); this worker runs remotely");
   }
+  // The classifier's other fact (`profile.needs_repo_files`): a runner on a computer of its own has the repository's files only
+  // as files sent with the brief (`file_transfer`); without them it would get the brief alone (candidate_eval.py).
+  else if (info.excluded_when === "local_only" && task.needs_repo_files && !task.file_transfer) {
+    taskExclude("the classifier judged this work needs the repository's files (its profile) and no files are sent with it: this worker runs remotely and would get the brief without the files");
+  }
   if (info.excluded_when === "local_only" && task.outbound_ok === false) taskExclude("the parent disallowed outbound work; this worker runs remotely");
   if (info.text_only && task.file_transfer) taskExclude("this text-only runner cannot transfer or apply local files");
   if ((task.constraint_model || task.constraint_bundle) && !pinHit) taskExclude(EXPLICIT_MODEL_CONSTRAINT);

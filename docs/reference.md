@@ -46,6 +46,7 @@ A caller sends it as `body.profile`, `ctx.state.profile` or `ctx.profile` (on `/
   "secondary_kind": "none",
   "secondary_level": 0,
   "access": "write",
+  "needs_repo_files": false,
   "local_only": false,
   "needs_visual": false,
   "wants_fast": false,
@@ -55,10 +56,10 @@ A caller sends it as `body.profile`, `ctx.state.profile` or `ctx.profile` (on `/
 }
 ```
 
-- Required (AgentCompass v0.7.3 `task_intake.TASK_PROFILE_SCHEMA`): `work_kind`, one of the 11 work kinds (`creative_ideation`, `architecture_reasoning`, `code_implementation`, `frontend_ui`, `code_audit`, `exploration_forensics`, `web_research`, `visual_analysis`, `text_processing`, `live_loop`, `gui_control`); `primary_level` 1..3; `secondary_kind` (`none` or a second work kind, different from `work_kind`) with `secondary_level` (0 exactly when `secondary_kind` is `none`, else 1..3); `access` (`read-only` or `write`); `local_only`, `needs_visual`, `wants_fast` (booleans); `expected_hours` (clamped to 0.05..24); `task_count` (`"1"`, `"2"`, `"3"` or `">3"`; a positive integer is bucketed). `reason` is optional.
+- Required (AgentCompass v0.7.24 `task_intake.TASK_PROFILE_SCHEMA`): `work_kind`, one of the 11 work kinds (`creative_ideation`, `architecture_reasoning`, `code_implementation`, `frontend_ui`, `code_audit`, `exploration_forensics`, `web_research`, `visual_analysis`, `text_processing`, `live_loop`, `gui_control`); `primary_level` 1..3; `secondary_kind` (`none` or a second work kind, different from `work_kind`) with `secondary_level` (0 exactly when `secondary_kind` is `none`, else 1..3); `access` (`read-only` or `write`); `needs_repo_files`, `local_only`, `needs_visual`, `wants_fast` (booleans; `needs_repo_files` is the repository-files fact, `local_only` the this-machine fact, and a copy of the repository on another computer satisfies the first only); `expected_hours` (clamped to 0.05..24); `task_count` (`"1"`, `"2"`, `"3"` or `">3"`; a positive integer is bucketed). `reason` is optional.
 - Derived, and checked when given: `needs_gui` (either kind is `gui_control`), `needs_visual` (forced true by `gui_control` or `visual_analysis`), `read_only_review` (`code_audit`), `multi_task` (`task_count` is not `"1"`).
 - `axis_demand`, the demand per category (0..3 each), is projected from the kinds and levels through AgentCompass's declared signature table (`WORK_KIND_SIGNATURES`, `projectAxisDemand` in `src/profiler-core.js`); a caller may state it explicitly, and then it stands as given. The classifier never answers it.
-- Contradictions are refused: `code_audit` with `access: "write"`, and a `local_only` `code_implementation` or `frontend_ui` with `access: "read-only"`.
+- Contradictions are refused: `code_audit` with `access: "write"`, and a `code_implementation` or `frontend_ui` that is `local_only` or `needs_repo_files` with `access: "read-only"`.
 - An image part in the request is read as structure: it sets `needs_visual` and takes `axis_demand.tool_operation` to 3, whatever the profile says.
 - A profile that does not validate counts as none, with the code `invalid_caller_profile`. A profile of an older shape (0.2.x: `reasoning_depth`, `code_complexity`, `interaction_style`, `divergence`; 0.1.x: `context_scale`, `hallucination_risk`, ...) is refused, not repaired: it has no `primary_level` and none of the 11 work kinds.
 

@@ -64,6 +64,7 @@ test("the overlay grid comes from the pinned AgentCompass commit and holds the c
   const binds = new Set(facets.flatMap((fc) => Object.values(fc.operating_point_floor?.binds_by_effort || {})));
   assert.deepEqual([...binds].sort(), ["base", "score"], "an operating point that binds and one that does not");
   assert.ok(facets.some((fc) => fc.follows), "a facet derived from a larger row");
+  assert.ok(facets.some((fc) => fc.follows?.planner && fc.follows?.implementer), "a between facet follows its two bases at their effective curves");
   for (const effort of ["none", "minimal", "ultra", "null"]) assert.ok(records.some((r) => effort in r.notes), `a note at ${effort}`);
   const schema3 = FIXTURE.documents.schema_3;
   assert.equal(schema3.schema_version, 3);

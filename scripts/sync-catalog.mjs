@@ -143,8 +143,12 @@ function axisCell(cell) {
   // An estimated facet's method and the row and effort it was read from: a manual score on a row declared as another row at an
   // operating point is floored by it (`user_scores.operating_point_floor`), and a facet derived from a larger row follows a score
   // on that row (`user_scores._follow_effective_sources`).
+  // A `between` facet (`user_scores._follow_effective_bases`) is read from its two bases' models at a declared share.
   if (isRow(cell.estimate)) {
-    out.estimate = Object.fromEntries(["method", "base_model", "at_effort"].filter((k) => cell.estimate[k] !== undefined).map((k) => [k, cell.estimate[k]]));
+    out.estimate = Object.fromEntries(["method", "base_model", "at_effort", "share"].filter((k) => cell.estimate[k] !== undefined).map((k) => [k, cell.estimate[k]]));
+    for (const base of ["planner", "implementer"]) {
+      if (isRow(cell.estimate[base])) out.estimate[base] = { model: cell.estimate[base].model };
+    }
   }
   return out;
 }

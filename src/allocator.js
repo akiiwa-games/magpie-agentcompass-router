@@ -566,6 +566,7 @@ export function sessionProfile(sessionState) {
     secondary_kind: "none",
     secondary_level: 0,
     access: "read-only",
+    needs_repo_files: Boolean(kept.needs_repo_files),
     local_only: Boolean(kept.local_only),
     needs_visual: Boolean(kept.needs_visual || gui || level("tool_operation") >= 3),
     wants_fast: false,
